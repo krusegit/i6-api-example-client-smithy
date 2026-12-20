@@ -2,107 +2,160 @@
 
 The same example written two ways, each a single `src/main.rs` that calls the
 i6 platform through clients [smithy-rs](https://github.com/smithy-lang/smithy-rs)
-generated from the platform's Smithy model:
+generated from the platform's Smithy model. Both use the generated crates'
+**default HTTP stack**, with nothing custom in the transport.
 
-- [`idiomatic/src/main.rs`](idiomatic/src/main.rs) (189 lines) is written the way
-  most Rust code is: `?`, `assert_eq!`, `expect`, and default lints.
+- [`idiomatic/src/main.rs`](idiomatic/src/main.rs) (254 lines) is written the way
+  most Rust code is: `?`, `assert_eq!`, `expect`, `match` with a `panic!` arm, and
+  default lints.
 - [`functional/src/main.rs`](functional/src/main.rs) (300 lines) has a functional
-  core and an imperative shell. Pure functions turn args/env into a validated
-  `ProxyUrl`, build the requests, model the expected results, judge each call
-  into an `Outcome` (with an exhaustive `match` on the generated `EchoError`)
-  and render the report. The async `main` only does I/O. It uses strict lints
-  and no `mut`, `unwrap` or `panic`.
+  core and an imperative shell. The cases are data (`Case(name, Call, expected
+  Seen, attempts)`). Pure functions turn each reply into a `Seen` value, using an
+  exhaustive `match` on the generated `EchoError` and `TransformError`, then judge
+  and render the report. The async shell (`send`, `main`) only does I/O. It uses
+  strict lints, with no `unwrap`, `expect`, `panic` or indexing.
 
-Both print the same lines and exit 0 when every check passes:
+Each one runs the same calls:
+
+1. `echo` with only `message`, so the server applies its defaults (`repeat` 1,
+   `style` plain), then `echo` with `style: shout` and `repeat: 2`;
+2. `transform` with one step of each union variant (`reverse`, `case`,
+   `replace`, `truncate`), printing the result, every applied step and the
+   `stats` map;
+3. the typed errors, each one arriving as a variant of the generated error enum:
+   `ForbiddenWord` (`word`), `QuotaExceeded` (`retry_after_ms`, plus how many
+   attempts the retry strategy made), `ValidationError` (`repeat: 0`; `field` and
+   `reason`), `TooManySteps` (17 steps; `max`) and `EmptyPattern` (`step_index`).
+
+`idiomatic` against `https://localhost:38445`:
 
 ```text
-proxy http://127.0.0.1:18612 (HTTP/2 cleartext, prior knowledge)
-echo-alpha info: name=echo-alpha version=0.1.0 instance=8e9850e8b58da5284783abe9b78aec2b
-echo-alpha echo: "hello i6 hello i6 hello i6 " repeated=3 served_by=echo-alpha
-echo-beta info: name=echo-beta version=0.1.0 instance=c02253f841332098a70f56ab773e0449
-echo-beta reverse: "✓ 6I ,ESSÜRG" tags=["demo", "ünïcode"] char_count=11
-echo-alpha echo repeat=0: HTTP 400 BadRequest code=bad_request message="invalid request body at `repeat`: must be at least 1, got 0"
+base URL https://localhost:38445
+echo: "hello i6" repeated=1 style=plain served_by=echo-alpha
+echo shout x2: "HELLO I6 HELLO I6 " style=shout
+transform: "DLR0W 6I"
+  step 0 reverse: "dlrow 6i ,olleH"
+  step 1 case: "DLROW 6I ,OLLEH"
+  step 2 replace: "DLR0W 6I ,0LLEH"
+  step 3 truncate: "DLR0W 6I"
+  stats {"chars_in": 15, "chars_out": 8, "steps": 4}
+ForbiddenWord: word="secret" (the message contains the forbidden word `secret`)
+QuotaExceeded: retry_after_ms=1000
+  3 attempts, sent at [0, 22, 38] ms
+ValidationError: field="repeat" reason="must be at least 1, got 0"
+TooManySteps: max=16
+EmptyPattern: step_index=0
 All checks passed.
+```
+
+`functional` against `http://127.0.0.1:38445`:
+
+```text
+base URL http://127.0.0.1:38445
+echo (defaults): "hello i6" repeated=1 style=plain
+echo shout x2: "HELLO I6 HELLO I6 " repeated=2 style=shout
+transform: "DLR0W 6I"
+  0 reverse "dlrow 6i ,olleH"
+  1 case "DLROW 6I ,OLLEH"
+  2 replace "DLR0W 6I ,0LLEH"
+  3 truncate "DLR0W 6I"
+  stats {"chars_in": 15, "chars_out": 8, "steps": 4}
+echo secret: ForbiddenWord("secret")
+echo quota: QuotaExceeded(1000)
+  3 attempts, sent at [0, 20, 34] ms
+echo repeat=0: ValidationError("repeat", "must be at least 1, got 0")
+transform 17 steps: TooManySteps(16)
+transform replace "": EmptyPattern(0)
+8 of 8 checks passed.
 ```
 
 ## The idiomatic example
 
-The core of `idiomatic/src/main.rs`. Above it in the file are the imports and
-the 40-line h2c `HttpClient` described [below](#http2-cleartext-h2c):
+The client setup and a few of the calls from `idiomatic/src/main.rs`:
 
 ```rust
-let http = H2c::new();
-let timeouts = TimeoutConfig::builder().operation_timeout(Duration::from_secs(8)).build();
-let echo_alpha = i6_echo_alpha::Client::from_conf(
+let timeouts = TimeoutConfig::builder().operation_timeout(Duration::from_secs(10)).build();
+let alpha = i6_echo_alpha::Client::from_conf(
     i6_echo_alpha::Config::builder()
         .behavior_version(BehaviorVersion::latest())
-        .endpoint_url(&proxy)
-        .http_client(http.clone())
+        .endpoint_url(&base_url)
+        .retry_config(RetryConfig::standard()) // generic Smithy clients don't retry by default
         .timeout_config(timeouts.clone())
         .build(),
 );
-// ... echo_beta is built the same way ...
+// ... beta is built the same way ...
 
-let reply = echo_alpha.echo().message("hello i6 ").repeat(3).send().await?;
-assert_eq!(reply.message(), "hello i6 ".repeat(3));
+let reply = alpha.echo().message("hello i6").send().await?; // repeat and style are omitted
+assert_eq!(reply.style(), &EchoStyle::Plain);
 
-let text = "Grüße, i6 ✓";
-let reply = echo_beta.reverse().text(text).tags("demo").tags("ünïcode").uppercase(true).send().await?;
-assert_eq!(reply.reversed(), text.chars().rev().collect::<String>().to_uppercase()); // ß -> SS
-assert_eq!(reply.char_count(), text.chars().count() as i64);
+let reply = beta
+    .transform()
+    .text("Hello, i6 world")
+    .steps(TransformUnion::Reverse(ReverseStruct::builder().build()))
+    .steps(TransformUnion::Case(Case::builder().style(CaseStyle::Upper).build()?))
+    .steps(TransformUnion::Replace(Replace::builder().from("O").to("0").build()?))
+    .steps(TransformUnion::Truncate(Truncate::builder().max_chars(8).build()?))
+    .send()
+    .await?;
+for step in reply.applied() {
+    println!("  step {} {}: {:?}", step.step_index(), step.kind(), step.output());
+}
 
-// repeat: 0 breaks @range(min: 1); smithy-rs doesn't validate client-side, the server answers 400.
-let error = echo_alpha.echo().message("hello i6 ").repeat(0).send().await.expect_err("repeat: 0 was accepted");
-let status = error.raw_response().expect("an HTTP response").status().as_u16();
-match error.into_service_error() {
-    EchoError::BadRequest(e) => println!("... HTTP {status} BadRequest code={} message={:?}", e.code(), e.message()),
-    other => panic!("expected EchoError::BadRequest, got {other:?}"),
+let err = alpha.echo().message("top Secret plan").send().await.expect_err("accepted");
+match err.into_service_error() {
+    EchoError::ForbiddenWord(e) => assert_eq!(e.word(), "secret"),
+    other => panic!("expected ForbiddenWord, got {other:?}"),
+}
+
+// `Attempts` is a 15-line `Intercept` impl that notes when each HTTP attempt is sent.
+let attempts = Attempts::default();
+let err = alpha.echo().message("trigger:quota")
+    .customize().interceptor(attempts.clone())
+    .send().await.expect_err("accepted");
+match err.into_service_error() {
+    EchoError::QuotaExceeded(e) => println!("retry_after_ms={}", e.retry_after_ms()),
+    other => panic!("expected QuotaExceeded, got {other:?}"),
 }
 ```
 
 ## The functional example
 
-The shell and the typed-error judgement from `functional/src/main.rs`:
+The cases are a table; the shell turns a `Call` into a generated-client call,
+and pure functions read the result:
 
 ```rust
-async fn run(proxy: &ProxyUrl) -> Run {
-    let (alpha, beta) = clients(proxy);
-    // Stop after the first call if the proxy is unreachable.
-    let alpha_info = alpha.info().send().await;
-    let first = judge("echo-alpha info", &alpha_info, |i| {
-        info_outcome("echo-alpha", i.name(), i.version(), i.instance())
-    })?;
-    let echo = echo_request(&alpha, 3).send().await;
-    let info = beta.info().send().await;
-    let reverse = reverse_request(&beta).send().await;
-    let rejected = echo_request(&alpha, 0).send().await;
-    let rest = [
-        judge("echo-alpha echo", &echo, echo_outcome),
-        judge("echo-beta info", &info, |i| { /* ... */ }),
-        judge("echo-beta reverse", &reverse, reverse_outcome),
-        rejection_outcome(&rejected),
-    ];
-    once(Ok(first)).chain(rest).collect()
+Case("echo secret", echo("top Secret plan", None, None), Seen::ForbiddenWord("secret".to_owned()), 1),
+// @retryable: the standard retry strategy makes all 3 attempts, with its own backoff.
+Case("echo quota", echo("trigger:quota", None, None), Seen::QuotaExceeded(1000), 3),
+
+async fn send((alpha, beta): &(Alpha, Beta), call: Call) -> Result<Seen, String> {
+    match call {
+        Call::Echo(message, repeat, style) => {
+            let echo = alpha.echo().message(message).set_repeat(repeat);
+            observe(echo.set_style(style).send().await, echo_seen, echo_error)
+        }
+        Call::Transform(text, steps) => {
+            let transform = beta.transform().text(text).set_steps(Some(steps));
+            observe(transform.send().await, transform_seen, transform_error)
+        }
+    }
 }
 
-fn rejection_outcome(sent: &Sent<EchoOutput, EchoError>) -> Judged {
-    let step = "echo-alpha echo repeat=0";
-    let context = match sent {
-        Err(SdkError::ServiceError(context)) => context,
-        Err(error) => return failure(step, error),
-        Ok(_) => return Ok(Outcome::Fail(format!("{step}: accepted"))),
-    };
-    let status = context.raw().status().as_u16();
-    Ok(match context.err() {
-        EchoError::BadRequest(e) => {
-            let (code, message) = (e.code(), e.message());
-            let line = format!("{step}: HTTP {status} BadRequest code={code} message={message:?}");
-            verdict(line, [diff("HTTP status", 400, status)])
-        }
-        other => Outcome::Fail(format!("{step}: HTTP {status} {}", error_name(other))),
-    })
+fn echo_error(error: &EchoError) -> Seen {
+    match error {
+        EchoError::ForbiddenWord(e) => Seen::ForbiddenWord(e.word().to_owned()),
+        EchoError::QuotaExceeded(e) => Seen::QuotaExceeded(e.retry_after_ms()),
+        EchoError::ValidationError(e) => invalid(e.field(), e.reason()),
+        EchoError::OutputTooLarge(e) => Seen::Other(e.to_string()),
+        // ... every other modeled error ...
+        unmodeled => Seen::Other(format!("unmodeled error: {}", chain(unmodeled))),
+    }
 }
 ```
+
+`observe` maps `SdkError::ServiceError` to the typed error, and
+`DispatchFailure`/`TimeoutError` (no HTTP response) to "platform unreachable".
+The case table is `#[rustfmt::skip]` so that each case stays on one line.
 
 `functional/Cargo.toml` has its own `[lints]` table: the platform workspace's
 rustc and clippy lints (`warnings`, `missing_docs` and the like denied;
@@ -110,62 +163,67 @@ clippy `all`, `pedantic`, `nursery` and `cargo` plus a set of restriction
 lints such as `unwrap_used`, `expect_used`, `panic`, `indexing_slicing`,
 `arithmetic_side_effects`, `as_conversions` and `allow_attributes`).
 One exception: `clippy::multiple_crate_versions` is allowed, because the
-smithy/hyper dependency tree contains two majors of some crates (e.g. `syn`
-2 and 3), which an application can't change. There is no
-`[workspace.lints]`, so `idiomatic` gets only the default lints.
+smithy, hyper and rustls dependency trees contain two majors of some crates,
+which an application can't change. There is no `[workspace.lints]`, so
+`idiomatic` gets only the default lints.
 
 ## Use it in your own project
 
-1. Generate the clients (see [Regenerate](#regenerate-the-clients)). Or copy
+1. Generate the clients (see [Regenerate](#regenerate-the-clients)), or copy
    `clients/i6-echo-alpha` and `clients/i6-echo-beta` into your project.
-2. Copy one of the `main.rs` files to `src/main.rs`. Add these to your
+2. Copy one of the `main.rs` files to `src/main.rs` and add these to your
    `Cargo.toml` (the same lines are in `idiomatic/Cargo.toml` and
    `functional/Cargo.toml`):
 
    ```toml
    [dependencies]
-   # The stock HTTPS client and rustls (default features) aren't needed with an h2c transport.
-   i6-echo-alpha = { path = "clients/i6-echo-alpha", default-features = false, features = ["rt-tokio"] }
-   i6-echo-beta = { path = "clients/i6-echo-beta", default-features = false, features = ["rt-tokio"] }
-   # Used by the inline h2c HttpClient.
-   aws-smithy-runtime-api = { version = "1.23.0", features = ["client", "http-1x"] }
-   aws-smithy-types = { version = "1.10.0", features = ["http-body-1-x"] }
-   hyper-util = { version = "0.1.22", features = ["client-legacy", "http2", "tokio"] }
+   # Default features: the stock HTTPS client (hyper 1 + rustls) and the tokio runtime.
+   i6-echo-alpha = { path = "clients/i6-echo-alpha" }
+   i6-echo-beta = { path = "clients/i6-echo-beta" }
    tokio = { version = "1.54.2", features = ["macros", "rt"] }
    ```
 
-   Keep the aws-smithy-runtime-api and aws-smithy-types versions at the ones
-   the generated `Cargo.toml` asks for. The custom client implements their
-   traits, so both sides must use the same crate.
+   Everything else comes from the generated crates' re-exports
+   (`i6_echo_alpha::config::{retry::RetryConfig, timeout::TimeoutConfig,
+   Intercept, ...}`), so you don't add the `aws-smithy-*` crates yourself.
+3. If the platform uses a private CA (like the local dev setup), point
+   `SSL_CERT_FILE` at it. Nothing about the CA is in the code.
 
 ## Run
 
 From this directory:
 
 ```sh
-cargo run -p idiomatic -- --proxy http://127.0.0.1:18612
-cargo run -p functional                 # uses $I6_PROXY_URL, else http://127.0.0.1:8080
-cargo clippy -p functional              # strict lints, all denied
-cargo clippy -p idiomatic               # default lints
+export SSL_CERT_FILE=/tmp/i6-live-tls/ca.pem   # only for a private CA
+cargo run -p idiomatic -- https://localhost:38445
+I6_BASE_URL=http://127.0.0.1:38445 cargo run -p functional
+cargo clippy --all-targets    # functional: strict lints, all denied; idiomatic: default lints
+cargo fmt --check
 ```
 
-Exit codes: 0 when all checks pass, 1 on a failed check or when the proxy is
-unreachable, 2 on bad arguments. `idiomatic` panics on a failed `assert_eq!`
-(exit 101). When the platform is down, `idiomatic` returns the error from
-`main` (`Error: DispatchFailure(...)`, exit 1). `functional` prints:
+The base URL is the first argument, else `$I6_BASE_URL`, else
+`https://localhost:8443`.
+
+Exit codes: 0 when all checks pass. `functional` exits 1 on a failed check or an
+unreachable platform, and 2 on bad arguments. `idiomatic` panics on a failed
+`assert_eq!` or an unexpected error variant (exit 101), and exits 1 when the
+first call can't reach the platform. Both print the same one-line message then:
 
 ```text
-cannot reach the i6 proxy at http://127.0.0.1:1: dispatch failure: io error: client error (Connect): tcp connect error: Connection refused (os error 111)
-Is the platform running? Pass --proxy URL or set I6_PROXY_URL.
+cannot reach the i6 platform at https://localhost:38499: dispatch failure: io error: client error (Connect): tcp connect error: Connection refused (os error 111)
 ```
 
-A refused connection fails at once. An unroutable address is cut off by
-`operation_timeout` (8 s). Generic Smithy clients don't retry by default, and
-these examples don't enable retries.
+Without `SSL_CERT_FILE`, the private-CA endpoint fails the same way with
+`... client error (Connect): TLS handshake failed: invalid peer certificate: UnknownIssuer`.
+A refused connection is classified as transient and retried (3 attempts, about
+80 ms in total). An unroutable address hits the default 3.1 s connect timeout on
+each attempt, and the 10 s `operation_timeout` bounds the whole call, retries
+included, so a hung server can't block it either.
 
 `Cargo.toml` here is a minimal workspace, so both examples share one
 `Cargo.lock`. `clients/` is excluded from it: the generated crates are plain
-path dependencies, so `cargo clippy`/`cargo fmt` never lint or reformat them.
+path dependencies, so `cargo clippy` and `cargo fmt` never lint or reformat
+them (rustfmt would change 276 hunks in `i6-echo-alpha` and 389 in `i6-echo-beta`).
 
 ## Regenerate the clients
 
@@ -173,7 +231,7 @@ Tooling lives outside this directory, in [`../tools/rust/`](../tools/rust/).
 Run from the repository root:
 
 ```sh
-cargo run --manifest-path tools/rust/Cargo.toml -- fetch-model --proxy http://127.0.0.1:18612
+SSL_CERT_FILE=/tmp/i6-live-tls/ca.pem cargo run --manifest-path tools/rust/Cargo.toml -- fetch-model https://localhost:38445
 cargo run --manifest-path tools/rust/Cargo.toml -- generate
 ```
 
@@ -187,56 +245,88 @@ Smithy path: smithy-rs is the official Rust generator for Smithy (it builds
 the AWS SDK for Rust), so there's no OpenAPI step.
 
 Locked versions: aws-smithy-runtime 1.17.1, aws-smithy-runtime-api 1.23.0,
-aws-smithy-types 1.10.0, aws-smithy-async 1.3.1, aws-smithy-json 0.65.2,
-aws-smithy-schema 1.3.1, hyper 1.13.1, hyper-util 0.1.22, h2 0.4.21,
-tokio 1.54.2. Built and linted with Rust 1.100.1; the aws-smithy crates need
-at least 1.94.1.
+aws-smithy-types 1.10.0, aws-smithy-http-client 1.6.1, hyper 1.13.1,
+hyper-util 0.1.22, h2 0.4.21, rustls 0.23.49 (aws-lc-rs 1.20.0),
+rustls-native-certs 0.8.5, tokio 1.54.2. Built and linted with Rust 1.100.1;
+the aws-smithy crates need at least 1.94.1.
 
-## HTTP/2 cleartext (h2c)
+## Transport and CA trust
 
-The proxy speaks only HTTP/2 with prior knowledge; HTTP/1.1 gets 505.
-
-- The generated crates' default HTTP client (aws-smithy-http-client 1.6.1,
-  hyper 1 + rustls) uses HTTP/1.1 for `http://`, because there is no TLS
-  ALPN to negotiate HTTP/2. Every call fails with
-  `service error: unhandled error (http_version_not_supported): ... "This server only speaks HTTP/2 with prior knowledge (h2c)..."`.
-- That client has no public HTTP/2-only switch: `Builder::hyper_builder` is
-  `pub(crate)`, `build_http()`/`build_with_connector_fn()` are
-  `#[doc(hidden)]`, and the `pool` builder picks HTTP/2 only via ALPN.
-- The generated `Config::builder().http_client(..)` accepts any
-  `HttpClient`. Each example defines `H2c` inline: 25 to 40 lines that
-  wrap `hyper_util`'s client built with `.http2_only(true)` over a plain
-  `HttpConnector`, and implement the `HttpConnector` and `HttpClient` traits.
-  It converts with `HttpRequest::try_into_http1x()` and `SdkBody::from_body_1_x`.
-  Both generated clients share one pool and one connection.
-  For brevity it ignores `HttpConnectorSettings` (connect/read timeouts) and
-  reports every hyper error as an I/O error. `operation_timeout` is enforced
-  by the orchestrator regardless.
+- With `BehaviorVersion::latest()` the generated crates use the default HTTPS
+  client from aws-smithy-http-client 1.6.1: hyper 1 and rustls with aws-lc-rs.
+- On `https://` it offers ALPN `h2, http/1.1` and the platform picks `h2`
+  (observed live: the h2 frames show up in hyper's debug log). The ALPN list is
+  hard-coded in aws-smithy-http-client. The model's `restJson1` `http: ["h2",
+  "http/1.1"]` isn't read by the generator; it just happens to match.
+- On `http://` it speaks HTTP/1.1 (observed with strace:
+  `POST /echo-alpha/echo HTTP/1.1`). There is no h2c, and none is needed, because
+  the platform also serves cleartext HTTP/1.1 on the same port.
+- Roots come from `rustls-native-certs`, which reads `SSL_CERT_FILE`
+  (and `SSL_CERT_DIR`) in place of the system store. With
+  `SSL_CERT_FILE=/tmp/i6-live-tls/ca.pem` the dev CA is trusted. Without it, the
+  handshake fails with `UnknownIssuer`. Verification is never turned off.
+- The default client also honours `HTTP_PROXY`/`HTTPS_PROXY`/`NO_PROXY`.
 
 ## Findings
 
-From the served model and the platform:
+By inspection of the generated code unless marked *observed live*.
 
-- smithy-rs builds both projections without warnings
-  (`SUCCESS: Validated 792 shapes`), and the generated crates compile cleanly.
-- Error detection without the header: when `x-amzn-errortype` is missing,
-  restJson1 clients take the error type from the body's top-level `code` key.
-  The platform's codes are snake_case (`bad_request`), so such an error would
-  decode as `Unhandled(code = "bad_request")`. Modeled errors do send the
-  header. The 505 for HTTP/1.1 doesn't, and shows the fallback.
-
-Generator-only (smithy-rs 0.1.44):
-
-- `restJson1`'s `http: ["h2c"]` is ignored; the client still uses HTTP/1.1.
-- `@required`/`@default` input members are all `Option<_>`. Constraint
-  traits (`@range`) are not checked on the client.
-- `EchoError` has a variant for every service error. A variant is picked from
-  the error-type header, not the HTTP status, so `ClientError` and
-  `BadRequest` (both 400) are told apart. Matching the `Unhandled` variant by
-  name is `#[deprecated]`, so an exhaustive match needs a wildcard arm.
-- The generated code has 9 default clippy warnings
-  (`redundant reference in write! argument`, e.g.
-  `src/types/error/_bad_gateway.rs:30`). With pedantic there are hundreds
-  more. `cargo fmt --check` reports 251 hunks in `i6-echo-alpha`.
-- Doc examples reference `hyper_rustls` and the deprecated
-  `BehaviorVersion::v2026_11_17()`.
+- **Typed errors:** each operation gets an error enum with one variant per
+  modeled error shape (`EchoError::ForbiddenWord(ForbiddenWord)`, ...), each
+  with typed accessors (`word()`, `retry_after_ms()`, `field()`/`reason()`,
+  `max()`, `step_index()`). The variant is chosen by the error code from
+  `x-amzn-errortype` (falling back to the body's `code` or `__type`), never by status. So
+  the 400 collision (ValidationError, BadRequest, TooManySteps) and the 422
+  collisions (ForbiddenWord/OutputTooLarge, EmptyPattern/ResultTooLarge) don't
+  matter: *observed live*, every case arrives as the right variant. The enums are
+  `#[non_exhaustive]` and have a deprecated `Unhandled` variant, so an exhaustive
+  `match` still needs a `_` arm.
+- **Enums** (`EchoStyle`, `CaseStyle`, `StepKind`) are `#[non_exhaustive]` with
+  `Unknown(UnknownVariantValue)` (deprecated to match on, opaque, but
+  `as_str()`/`Display` give the raw value). *Observed offline* against a stub
+  server: a response with `"style": "loud"` and `"kind": "rot13"` decodes to
+  `Unknown(UnknownVariantValue("loud"))`/`Unknown(...("rot13"))` instead of
+  failing. On the request side, `EchoStyle::from("loud")` is sent as-is and the
+  server answers `ValidationError` (field `style`).
+- **Unions:** `TransformUnion` is a Rust enum with one variant per member plus a
+  unit `Unknown` variant. An unknown wire key decodes to `Unknown` (*observed
+  offline*: `{"rot13": {...}}` gave `step: Unknown`, `is_unknown() == true`).
+  `Unknown` is `#[non_exhaustive]`, so callers can't construct it, and
+  serializing it is an error.
+- **Maps:** `stats` is `HashMap<String, i64>` (unordered; the examples sort it
+  into a `BTreeMap` for printing).
+- **Defaults:** `@default` members are still `Option<_>` on the input builder
+  and are omitted when unset. *Observed* with a request interceptor: the body
+  was `{"message":"hi"}`, and the server applied `repeat` 1 and `style` plain.
+  On output, the members are plain values (`repeated: i64`, `style: EchoStyle`).
+- **Constraints:** none are checked on the client. `@range` (`repeat: 0`),
+  `@length` (a 10001-character `message`) and even `@required` (no `message`;
+  the body was `{}`) all reach the server and come back as `ValidationError`.
+  Only nested structures with required members (`Case`, `Replace`, `Truncate`)
+  have a fallible `build()`.
+- **@retryable:** generic (non-AWS) smithy-rs clients default to
+  `RetryConfig::disabled()`, so both examples set `RetryConfig::standard()` (3
+  attempts). The generated operation registers `ModeledAsRetryableClassifier`
+  and `TransientErrorClassifier`, so `QuotaExceeded` (429, `@retryable`,
+  `ErrorKind::ClientError`) is retried. *Observed live* via the interceptor
+  (corroborated by three `POST /echo-alpha/echo 429` lines in the proxy log):
+  3 attempts, then the error. The gaps were 14 to 31 ms before the 2nd attempt
+  and 14 to 101 ms before the 3rd, over seven runs. That matches Retry
+  Behavior 2.1 for non-throttling errors (selected by `BehaviorVersion::latest()`):
+  a 50 ms base doubling per attempt, with full jitter. `retry_after_ms` in the
+  body is not read. The only explicit delay smithy-rs knows is the AWS
+  `x-amz-retry-after` header, and its classifier isn't registered for a generic
+  client; the platform sends no `Retry-After` either. So the client retries
+  inside the 1000 ms the server asked for. Honouring it would take a custom
+  `ClassifyRetry` that reads the typed error and returns
+  `RetryAction::retryable_error_with_explicit_delay`. Connection-refused errors
+  are retried too (3 attempts).
+- **Dependencies:** the crates' default features include `rustls`, which turns
+  on `aws-smithy-runtime/tls-rustls`, the *legacy* hyper 0.14 + rustls 0.21 +
+  ring stack. It's compiled but unused (with a 2026 behavior version the new
+  stack wins), and it roughly doubles the HTTP dependency tree (hyper 0.14,
+  h2 0.3, rustls 0.21, ring). With
+  `default-features = false, features = ["rt-tokio", "default-https-client"]`
+  you get only the stack that's used.
+- Doc examples in the generated crates reference `hyper_rustls` and the
+  deprecated `BehaviorVersion::v2026_11_17()`.

@@ -4,11 +4,6 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
 use std::time::Duration;
 
-use http_body_util::{BodyExt, Empty};
-use hyper_util::client::legacy::Client;
-use hyper_util::client::legacy::connect::HttpConnector;
-use hyper_util::rt::{TokioExecutor, TokioTimer};
-
 /// (Smithy projection, crate directory under `rust/clients/`).
 const CRATES: [(&str, &str); 2] = [
     ("echo-alpha", "i6-echo-alpha"),
@@ -26,15 +21,15 @@ fn main() -> ExitCode {
     {
         ["fetch-model"] => fetch_model(
             &root,
-            std::env::var("I6_PROXY_URL")
+            std::env::var("I6_BASE_URL")
                 .ok()
                 .filter(|url| !url.is_empty()),
         ),
-        ["fetch-model", "--proxy", url] => fetch_model(&root, Some(url.to_string())),
+        ["fetch-model", url] => fetch_model(&root, Some(url.to_string())),
         ["generate"] => generate(&root),
         _ => {
             eprintln!(
-                "usage: cargo run --manifest-path tools/rust/Cargo.toml -- fetch-model [--proxy URL] | generate"
+                "usage: cargo run --manifest-path tools/rust/Cargo.toml -- fetch-model [BASE_URL] | generate"
             );
             return ExitCode::from(2);
         }
@@ -48,45 +43,19 @@ fn main() -> ExitCode {
     }
 }
 
-/// Download `<proxy>/smithy.json` over h2c and write it verbatim.
-fn fetch_model(root: &Path, proxy: Option<String>) -> Result<(), String> {
-    let proxy = proxy.unwrap_or_else(|| "http://127.0.0.1:8080".to_string());
-    let url = format!("{}/smithy.json", proxy.trim_end_matches('/'));
-    let runtime = tokio::runtime::Builder::new_current_thread()
-        .enable_all()
-        .build()
-        .map_err(|e| e.to_string())?;
-    let body = runtime.block_on(async {
-        let client: Client<HttpConnector, Empty<hyper::body::Bytes>> =
-            Client::builder(TokioExecutor::new())
-                .http2_only(true)
-                .timer(TokioTimer::new())
-                .build(HttpConnector::new());
-        let uri = url.parse().map_err(|e| format!("invalid URL {url}: {e}"))?;
-        let fetch = async {
-            let response = client.get(uri).await.map_err(|e| format!("{e:?}"))?;
-            let status = response.status();
-            let body = response
-                .into_body()
-                .collect()
-                .await
-                .map_err(|e| e.to_string())?
-                .to_bytes();
-            if status != 200 {
-                return Err(format!(
-                    "expected HTTP 200, got {status}: {}",
-                    String::from_utf8_lossy(&body)
-                ));
-            }
-            Ok(body)
-        };
-        tokio::time::timeout(Duration::from_secs(10), fetch)
-            .await
-            .map_err(|_| "timed out after 10 s".to_string())?
-    });
-    let body = body.map_err(|e| {
-        format!("GET {url}: {e}\nIs the platform running? Pass --proxy URL or set I6_PROXY_URL.")
-    })?;
+/// Download `<base>/smithy.json` and write it verbatim.
+fn fetch_model(root: &Path, base: Option<String>) -> Result<(), String> {
+    let base = base.unwrap_or_else(|| "https://localhost:8443".to_string());
+    let url = format!("{}/smithy.json", base.trim_end_matches('/'));
+    let hint = "Is the platform running? Pass BASE_URL or set I6_BASE_URL; trust a private CA with SSL_CERT_FILE.";
+    let fetch = || -> Result<Vec<u8>, reqwest::Error> {
+        let client = reqwest::blocking::Client::builder()
+            .timeout(Duration::from_secs(10))
+            .build()?;
+        let response = client.get(&url).send()?.error_for_status()?;
+        Ok(response.bytes()?.to_vec())
+    };
+    let body = fetch().map_err(|e| format!("GET {url}: {}\n{hint}", chain(&e)))?;
     let document: serde_json::Value =
         serde_json::from_slice(&body).map_err(|e| format!("{url}: not JSON: {e}"))?;
     if !document
@@ -105,6 +74,12 @@ fn fetch_model(root: &Path, proxy: Option<String>) -> Result<(), String> {
         body.len()
     );
     Ok(())
+}
+
+/// The error and its causes on one line ("error sending request: ...: Connection refused").
+fn chain(error: &dyn std::error::Error) -> String {
+    let causes = std::iter::successors(Some(error), |&e| e.source()).map(|e| e.to_string());
+    causes.collect::<Vec<_>>().join(": ")
 }
 
 /// Run smithy-rs via the model's Gradle build and copy its output to `rust/clients/`.

@@ -1,188 +1,253 @@
 //! Calls the i6 echo APIs through the clients smithy-rs generated from the
-//! platform's Smithy model. Usage: `idiomatic [--proxy URL]`
-//! (default: `$I6_PROXY_URL`, else `http://127.0.0.1:8080`).
+//! platform's Smithy model. Usage: `idiomatic [BASE_URL]`
+//! (default: `$I6_BASE_URL`, else `https://localhost:8443`).
+//! Trust a private CA with `SSL_CERT_FILE=/path/to/ca.pem`.
 
+use std::collections::BTreeMap;
 use std::error::Error;
-use std::time::Duration;
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
-use aws_smithy_runtime_api::client::behavior_version::BehaviorVersion;
-use aws_smithy_runtime_api::client::http::{
-    HttpClient, HttpConnector, HttpConnectorFuture, HttpConnectorSettings, SharedHttpConnector,
-};
-use aws_smithy_runtime_api::client::orchestrator::{HttpRequest, HttpResponse};
-use aws_smithy_runtime_api::client::result::ConnectorError;
-use aws_smithy_runtime_api::client::runtime_components::RuntimeComponents;
-use aws_smithy_runtime_api::shared::IntoShared;
-use aws_smithy_types::body::SdkBody;
-use aws_smithy_types::timeout::TimeoutConfig;
-use hyper_util::client::legacy::{Client, connect};
-use hyper_util::rt::{TokioExecutor, TokioTimer};
+use i6_echo_alpha::config::interceptors::BeforeTransmitInterceptorContextRef;
+use i6_echo_alpha::config::retry::RetryConfig;
+use i6_echo_alpha::config::timeout::TimeoutConfig;
+use i6_echo_alpha::config::{BehaviorVersion, ConfigBag, Intercept, RuntimeComponents};
+use i6_echo_alpha::error::BoxError;
 use i6_echo_alpha::operation::echo::EchoError;
+use i6_echo_alpha::types::EchoStyle;
+use i6_echo_beta::operation::transform::TransformError;
+use i6_echo_beta::types::{Case, CaseStyle, Replace, ReverseStruct, TransformUnion, Truncate};
 
-/// The proxy only speaks HTTP/2 with prior knowledge (h2c). The default
-/// smithy-rs client sends HTTP/1.1 to `http://` URLs, so plug in hyper's
-/// client with `http2_only(true)` through the generated `http_client` hook.
-#[derive(Clone, Debug)]
-struct H2c(Client<connect::HttpConnector, SdkBody>);
+/// Notes when each HTTP attempt is sent, to watch the retry strategy at work.
+#[derive(Clone, Debug, Default)]
+struct Attempts(Arc<Mutex<Vec<Instant>>>);
 
-impl H2c {
-    fn new() -> Self {
-        let tcp = connect::HttpConnector::new();
-        let client = Client::builder(TokioExecutor::new())
-            .http2_only(true)
-            .timer(TokioTimer::new())
-            .build(tcp);
-        H2c(client)
+impl Intercept for Attempts {
+    fn name(&self) -> &'static str {
+        "Attempts"
     }
-}
 
-impl HttpConnector for H2c {
-    fn call(&self, request: HttpRequest) -> HttpConnectorFuture {
-        let client = self.0.clone();
-        HttpConnectorFuture::new(async move {
-            let request = request
-                .try_into_http1x()
-                .map_err(|e| ConnectorError::user(e.into()))?;
-            let response = client
-                .request(request)
-                .await
-                .map_err(|e| ConnectorError::io(e.into()))?;
-            HttpResponse::try_from(response.map(SdkBody::from_body_1_x))
-                .map_err(|e| ConnectorError::other(e.into(), None))
-        })
-    }
-}
-
-impl HttpClient for H2c {
-    fn http_connector(
+    fn read_before_transmit(
         &self,
-        _: &HttpConnectorSettings,
+        _: &BeforeTransmitInterceptorContextRef<'_>,
         _: &RuntimeComponents,
-    ) -> SharedHttpConnector {
-        self.clone().into_shared()
+        _: &mut ConfigBag,
+    ) -> Result<(), BoxError> {
+        self.0.lock().unwrap().push(Instant::now());
+        Ok(())
     }
 }
 
 #[tokio::main(flavor = "current_thread")]
 async fn main() -> Result<(), Box<dyn Error>> {
-    let args: Vec<String> = std::env::args().skip(1).collect();
-    let proxy = match args.as_slice() {
-        [flag, url] if flag == "--proxy" => url.clone(),
-        [] => std::env::var("I6_PROXY_URL").unwrap_or_else(|_| "http://127.0.0.1:8080".to_string()),
-        _ => {
-            eprintln!("usage: idiomatic [--proxy URL]");
-            std::process::exit(2);
-        }
-    };
-    println!("proxy {proxy} (HTTP/2 cleartext, prior knowledge)");
+    let base_url = std::env::args()
+        .nth(1)
+        .or_else(|| std::env::var("I6_BASE_URL").ok())
+        .unwrap_or_else(|| "https://localhost:8443".to_string());
+    println!("base URL {base_url}");
 
-    // One client per API, sharing the h2c connection pool. Generic Smithy
-    // clients don't retry by default; the timeout keeps a hung proxy from blocking.
-    let http = H2c::new();
+    // The default HTTPS client (hyper + rustls) negotiates h2 or http/1.1 via ALPN.
+    // Generic Smithy clients don't retry unless told to; standard mode makes up
+    // to 3 attempts for errors the model marks @retryable. The timeout covers them all.
     let timeouts = TimeoutConfig::builder()
-        .operation_timeout(Duration::from_secs(8))
+        .operation_timeout(Duration::from_secs(10))
         .build();
-    let echo_alpha = i6_echo_alpha::Client::from_conf(
+    let alpha = i6_echo_alpha::Client::from_conf(
         i6_echo_alpha::Config::builder()
             .behavior_version(BehaviorVersion::latest())
-            .endpoint_url(&proxy)
-            .http_client(http.clone())
+            .endpoint_url(&base_url)
+            .retry_config(RetryConfig::standard())
             .timeout_config(timeouts.clone())
             .build(),
     );
-    let echo_beta = i6_echo_beta::Client::from_conf(
+    let beta = i6_echo_beta::Client::from_conf(
         i6_echo_beta::Config::builder()
             .behavior_version(BehaviorVersion::latest())
-            .endpoint_url(&proxy)
-            .http_client(http)
+            .endpoint_url(&base_url)
+            .retry_config(RetryConfig::standard())
             .timeout_config(timeouts)
             .build(),
     );
 
-    let info = echo_alpha.info().send().await?;
+    // 1. Echo with only the required member: `repeat` and `style` are left to the server's defaults.
+    let reply = match alpha.echo().message("hello i6").send().await {
+        Ok(reply) => reply,
+        Err(err) => {
+            // One line: the error and its causes ("dispatch failure: io error: ...: Connection refused").
+            let causes: Vec<String> =
+                std::iter::successors(Some(&err as &dyn Error), |&e| e.source())
+                    .map(|e| e.to_string())
+                    .collect();
+            eprintln!(
+                "cannot reach the i6 platform at {base_url}: {}",
+                causes.join(": ")
+            );
+            std::process::exit(1);
+        }
+    };
     println!(
-        "echo-alpha info: name={} version={} instance={}",
-        info.name(),
-        info.version(),
-        info.instance()
-    );
-    assert_eq!(info.name(), "echo-alpha");
-
-    let reply = echo_alpha
-        .echo()
-        .message("hello i6 ")
-        .repeat(3)
-        .send()
-        .await?;
-    println!(
-        "echo-alpha echo: {:?} repeated={} served_by={}",
+        "echo: {:?} repeated={} style={} served_by={}",
         reply.message(),
         reply.repeated(),
+        reply.style(),
         reply.served_by()
     );
-    assert_eq!(reply.message(), "hello i6 ".repeat(3));
-    assert_eq!(reply.repeated(), 3);
-    assert_eq!(reply.served_by(), "echo-alpha");
+    assert_eq!(reply.message(), "hello i6");
+    assert_eq!(reply.repeated(), 1);
+    assert_eq!(reply.style(), &EchoStyle::Plain);
 
-    let info = echo_beta.info().send().await?;
-    println!(
-        "echo-beta info: name={} version={} instance={}",
-        info.name(),
-        info.version(),
-        info.instance()
-    );
-    assert_eq!(info.name(), "echo-beta");
-
-    // Reversed by Unicode scalar values, then uppercased (ß becomes SS).
-    let text = "Grüße, i6 ✓";
-    let reply = echo_beta
-        .reverse()
-        .text(text)
-        .tags("demo")
-        .tags("ünïcode")
-        .uppercase(true)
+    let reply = alpha
+        .echo()
+        .message("hello i6 ")
+        .repeat(2)
+        .style(EchoStyle::Shout)
         .send()
         .await?;
     println!(
-        "echo-beta reverse: {:?} tags={:?} char_count={}",
-        reply.reversed(),
-        reply.tags(),
-        reply.char_count()
+        "echo shout x2: {:?} style={}",
+        reply.message(),
+        reply.style()
     );
-    assert_eq!(
-        reply.reversed(),
-        text.chars().rev().collect::<String>().to_uppercase()
-    );
-    assert_eq!(reply.tags(), ["demo", "ünïcode"]);
-    assert_eq!(reply.char_count(), text.chars().count() as i64);
-    assert_eq!(reply.served_by(), "echo-beta");
+    assert_eq!(reply.message(), "HELLO I6 HELLO I6 ");
+    assert_eq!(reply.style(), &EchoStyle::Shout);
 
-    // `repeat: 0` breaks the model's @range(min: 1). smithy-rs doesn't validate
-    // constraints, so the server answers 400 with `x-amzn-errortype: BadRequest`,
-    // which the generated client turns into `EchoError::BadRequest`.
-    let error = echo_alpha
+    // 2. Transform with one step of each union variant.
+    let reply = beta
+        .transform()
+        .text("Hello, i6 world")
+        .steps(TransformUnion::Reverse(ReverseStruct::builder().build()))
+        .steps(TransformUnion::Case(
+            Case::builder().style(CaseStyle::Upper).build()?,
+        ))
+        .steps(TransformUnion::Replace(
+            Replace::builder().from("O").to("0").build()?,
+        ))
+        .steps(TransformUnion::Truncate(
+            Truncate::builder().max_chars(8).build()?,
+        ))
+        .send()
+        .await?;
+    println!("transform: {:?}", reply.result());
+    for step in reply.applied() {
+        println!(
+            "  step {} {}: {:?}",
+            step.step_index(),
+            step.kind(),
+            step.output()
+        );
+    }
+    let stats: BTreeMap<_, _> = reply.stats().iter().collect(); // a HashMap; sorted for printing
+    println!("  stats {stats:?}");
+    assert_eq!(reply.result(), "DLR0W 6I");
+    let outputs: Vec<&str> = reply.applied().iter().map(|step| step.output()).collect();
+    assert_eq!(
+        outputs,
+        [
+            "dlrow 6i ,olleH",
+            "DLROW 6I ,OLLEH",
+            "DLR0W 6I ,0LLEH",
+            "DLR0W 6I"
+        ]
+    );
+    assert_eq!(reply.stats()["chars_in"], 15);
+    assert_eq!(reply.stats()["chars_out"], 8);
+    assert_eq!(reply.stats()["steps"], 4);
+
+    // 3. Typed errors: each one arrives as a variant of the operation's generated error enum.
+    let err = alpha
         .echo()
-        .message("hello i6 ")
+        .message("top Secret plan")
+        .send()
+        .await
+        .expect_err("accepted");
+    match err.into_service_error() {
+        EchoError::ForbiddenWord(e) => {
+            println!("ForbiddenWord: word={:?} ({})", e.word(), e.message());
+            assert_eq!(e.word(), "secret");
+        }
+        other => panic!("expected ForbiddenWord, got {other:?}"),
+    }
+
+    // QuotaExceeded is @retryable, so the standard retry strategy tries again until it
+    // runs out of attempts, with its own short jittered backoff: it doesn't read `retry_after_ms`.
+    let attempts = Attempts::default();
+    let started = Instant::now();
+    let err = alpha
+        .echo()
+        .message("trigger:quota")
+        .customize()
+        .interceptor(attempts.clone())
+        .send()
+        .await
+        .expect_err("accepted");
+    let sent: Vec<u128> = attempts
+        .0
+        .lock()
+        .unwrap()
+        .iter()
+        .map(|t| (*t - started).as_millis())
+        .collect();
+    match err.into_service_error() {
+        EchoError::QuotaExceeded(e) => {
+            println!("QuotaExceeded: retry_after_ms={}", e.retry_after_ms());
+            println!("  {} attempts, sent at {sent:?} ms", sent.len());
+            assert_eq!(e.retry_after_ms(), 1000);
+            assert_eq!(sent.len(), 3);
+        }
+        other => panic!("expected QuotaExceeded, got {other:?}"),
+    }
+
+    // repeat: 0 breaks @range(min: 1). The client doesn't check constraints; the server does.
+    let err = alpha
+        .echo()
+        .message("hello i6")
         .repeat(0)
         .send()
         .await
-        .expect_err("repeat: 0 was accepted");
-    let status = error
-        .raw_response()
-        .expect("an HTTP response")
-        .status()
-        .as_u16();
-    match error.into_service_error() {
-        EchoError::BadRequest(e) => {
+        .expect_err("accepted");
+    match err.into_service_error() {
+        EchoError::ValidationError(e) => {
             println!(
-                "echo-alpha echo repeat=0: HTTP {status} BadRequest code={} message={:?}",
-                e.code(),
-                e.message()
-            )
+                "ValidationError: field={:?} reason={:?}",
+                e.field(),
+                e.reason()
+            );
+            assert_eq!(e.field(), "repeat");
         }
-        other => panic!("expected EchoError::BadRequest, got {other:?}"),
+        other => panic!("expected ValidationError, got {other:?}"),
     }
-    assert_eq!(status, 400);
+
+    let reverse = TransformUnion::Reverse(ReverseStruct::builder().build());
+    let err = beta
+        .transform()
+        .text("abc")
+        .set_steps(Some(vec![reverse; 17]))
+        .send()
+        .await
+        .expect_err("accepted");
+    match err.into_service_error() {
+        TransformError::TooManySteps(e) => {
+            println!("TooManySteps: max={}", e.max());
+            assert_eq!(e.max(), 16);
+        }
+        other => panic!("expected TooManySteps, got {other:?}"),
+    }
+
+    let empty = Replace::builder().from("").to("x").build()?;
+    let err = beta
+        .transform()
+        .text("abc")
+        .steps(TransformUnion::Replace(empty))
+        .send()
+        .await
+        .expect_err("accepted");
+    match err.into_service_error() {
+        TransformError::EmptyPattern(e) => {
+            println!("EmptyPattern: step_index={}", e.step_index());
+            assert_eq!(e.step_index(), 0);
+        }
+        other => panic!("expected EmptyPattern, got {other:?}"),
+    }
 
     println!("All checks passed.");
     Ok(())
