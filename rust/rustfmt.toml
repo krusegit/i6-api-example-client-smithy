@@ -1,3 +1,0 @@
-# Wider lines keep the example code close to how it reads in the README.
-max_width = 120
-use_small_heuristics = "Max"

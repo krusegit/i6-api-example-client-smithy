@@ -1,39 +1,7 @@
-# Hand-written workspace: the example CLI and the developer tasks.
-#
-# The smithy-rs output lives in `generated/` and is deliberately *not* part of
-# the workspace. `i6-example` depends on those crates by path, like any
-# third-party crate, so `cargo clippy --workspace` and `cargo fmt` only touch
-# hand-written code and the generated files are never modified.
+# Two versions of the same example, sharing one lockfile and the generated clients.
+# `clients/` is excluded: the generated crates are plain path dependencies, so
+# workspace commands (clippy, fmt) never lint or reformat generated code.
 [workspace]
-members = ["i6-example", "xtask"]
-# `cargo run` runs the example; lint and test with `--workspace`.
-default-members = ["i6-example"]
-exclude = ["generated"]
+members = ["idiomatic", "functional"]
+exclude = ["clients"]
 resolver = "3"
-
-[workspace.package]
-edition = "2024"
-# Floor set by the generated crates' runtime (aws-smithy-* 1.x declare 1.94.1).
-# Only the toolchain pinned in rust-toolchain.toml is tested.
-rust-version = "1.94.1"
-license = "MIT"
-publish = false
-
-[workspace.dependencies]
-http = "1.6.0"
-http-body-util = "0.1.5"
-hyper = { version = "1.13.1", default-features = false }
-hyper-util = { version = "0.1.22", default-features = false }
-serde_json = "1.0.157"
-tokio = { version = "1.54.2", default-features = false }
-
-[workspace.lints.rust]
-unsafe_code = "forbid"
-missing_docs = "warn"
-unused_qualifications = "warn"
-
-[workspace.lints.clippy]
-pedantic = { level = "warn", priority = -1 }
-unwrap_used = "warn"
-expect_used = "warn"
-panic = "warn"

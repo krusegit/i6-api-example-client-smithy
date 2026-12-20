@@ -13,7 +13,7 @@ for (name in listOf("rust", "typescript", "python", "openapi")) {
     project(":$name").projectDir = file("codegen/$name")
 }
 
-// smithy-python's Java generator is not published to Maven Central. `python/`'s
+// smithy-python's Java generator is not published to Maven Central. `tools/python/`'s
 // generate step downloads its source at a pinned commit and passes the directory
 // as `-PsmithyPythonCodegen=<dir>/codegen`; that included build then provides
 // `software.amazon.smithy.python.codegen:core`. Other generators never load it.

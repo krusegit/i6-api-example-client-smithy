@@ -4,7 +4,7 @@ smithy = "1.75.1"
 smithy-gradle-plugin = "1.5.0"
 smithy-rs = "0.1.44"
 smithy-typescript = "0.56.0"
-# smithy-python's Java generator is not published; `python/` builds it from a pinned
+# smithy-python's Java generator is not published; `tools/python/` builds it from a pinned
 # commit (see settings.gradle.kts). This is the version that source tree declares.
 smithy-python = "0.7.0"
 

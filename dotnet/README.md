@@ -1,216 +1,168 @@
-# .NET client — Smithy → OpenAPI → Kiota
+# .NET example — Smithy → OpenAPI → Kiota
 
 > **Generator path: Smithy → OpenAPI → Microsoft Kiota.** There is no official Smithy code
-> generator for C#, so the Smithy model is first converted to OpenAPI 3 with the official
+> generator for C#, so the platform's Smithy model is converted to OpenAPI 3 with the official
 > `smithy-openapi` plugin, and the C# clients are generated from that with Kiota, a mainstream
-> OpenAPI generator. The input is still only the platform's Smithy model (`model/i6-api.smithy.json`);
-> the platform's own OpenAPI document is not used. [Why](#why-smithy--openapi).
+> OpenAPI generator. The only input is the Smithy model the platform serves
+> (`model/i6-api.smithy.json`). [Why](#why-smithy--openapi)
+
+The whole example is [`example/Program.cs`](example/Program.cs) (77 lines). Its core:
 
 ```csharp
-using EchoAlpha = I6Example.EchoAlpha;   // generated: src/I6Example.Client/Generated/EchoAlpha
+using EchoAlpha = I6Example.EchoAlpha;
+using EchoBeta = I6Example.EchoBeta;
 
-using var http = H2c.CreateHttpClient();                     // HTTP/2 cleartext, see H2c.cs
-var adapter = H2c.CreateRequestAdapter(new Uri("http://127.0.0.1:8080"), http);
+// The i6 proxy speaks HTTP/2 over cleartext with prior knowledge only (HTTP/1.1 gets 505).
+// HttpClient sends HTTP/1.1 by default, so ask for exactly HTTP/2 and hand the client to Kiota.
+using var http = new HttpClient
+{
+    DefaultRequestVersion = HttpVersion.Version20,
+    DefaultVersionPolicy = HttpVersionPolicy.RequestVersionExact,
+    Timeout = TimeSpan.FromSeconds(10),
+};
+var adapter = new DefaultRequestAdapter(new AnonymousAuthenticationProvider(), httpClient: http) { BaseUrl = proxy.TrimEnd('/') };
 var alpha = new EchoAlpha.EchoAlphaClient(adapter);
+var beta = new EchoBeta.EchoBetaClient(adapter);
 
-var request = new EchoAlpha.Models.EchoRequestContent { Message = "hello i6 ", Repeat = 3 };
-var reply = await alpha.EchoAlpha.Echo.PostAsync(request);
-Console.WriteLine($"{reply?.Message} (served by {reply?.ServedBy})");
+var echo = await alpha.EchoAlpha.Echo.PostAsync(new() { Message = "hello i6 ", Repeat = 3 });
+var reverse = await beta.EchoBeta.Reverse.PostAsync(new() { Text = "Grüße, i6 ✓", Tags = ["dotnet", "kiota"], Uppercase = true });
 
 try
 {
-    _ = await alpha.EchoAlpha.Echo.PostAsync(new EchoAlpha.Models.EchoRequestContent { Message = "x", Repeat = 0 });
+    await alpha.EchoAlpha.Echo.PostAsync(new() { Message = "hello i6 ", Repeat = 0 });
 }
-catch (EchoAlpha.Models.ClientErrorResponseContent e)       // generated exception for HTTP 400
+catch (EchoAlpha.Models.ClientErrorResponseContent e)   // generated exception for HTTP 400
 {
-    Console.WriteLine($"HTTP {e.ResponseStatusCode}: {e.Code}: {e.MessageEscaped}");
+    Console.WriteLine($"HTTP {e.ResponseStatusCode}, {e.Code}: {e.MessageEscaped}");
 }
 ```
 
-The whole example is [`src/I6Example.Cli/Program.cs`](src/I6Example.Cli/Program.cs), read top to bottom.
+The full file also reads `--proxy URL` / `I6_PROXY_URL` (default `http://127.0.0.1:8080`), checks
+the answers (`ok`/`FAIL` per call), and exits 1 if a check fails or the proxy can't be reached.
 
-## Layout
-
-| Path | What |
-| --- | --- |
-| `src/I6Example.Cli/Program.cs` | The example: h2c client → generated requests → checks → typed error demo |
-| `src/I6Example.Cli/Checks.cs` | PASS/FAIL printing and the locally computed expectations (unit tested) |
-| `src/I6Example.Cli/CliOptions.cs` | `--proxy` / `I6_PROXY_URL` parsing |
-| `src/I6Example.Client/H2c.cs` | `HttpClient` + Kiota request adapter for HTTP/2 prior knowledge |
-| `src/I6Example.Client/Generated/` | **Generated** Kiota clients (`EchoAlpha/`, `EchoBeta/`); never edit |
-| `openapi/` | **Generated** OpenAPI documents, copied verbatim from `smithy-openapi` |
-| `tools/FetchModel`, `tools/Generate` | `fetch-model` and `generate` steps |
-| `tests/I6Example.Tests` | xUnit v3: checks, options, model validation, h2c against in-process Kestrel |
-
-## Versions
-
-| Tool | Version | Pinned in |
-| --- | --- | --- |
-| .NET SDK | 10.0.x (`net10.0`; built with 10.0.405) | `global.json` (10.0.100, `latestFeature`) |
-| Smithy CLI / `smithy-openapi` / `smithy-aws-traits` | 1.75.1 | `model/gradle/libs.versions.toml`, `model/codegen/openapi/gradle.lockfile` |
-| smithy-gradle-plugin / Gradle | 1.5.0 / 9.9.4 | `model/` build, checksum-pinned wrapper |
-| Kiota CLI (`microsoft.openapi.kiota`) | 1.40.0 | `.config/dotnet-tools.json` (local tool) |
-| `Microsoft.Kiota.Bundle` (+ Abstractions, HttpClientLibrary, serializers) | 2.2.0 | `Directory.Packages.props`, `packages.lock.json` |
-| xUnit v3 | 4.0.4 | `Directory.Packages.props`, `packages.lock.json` |
-| ASP.NET Core (Kestrel, tests only) | shared framework of the SDK | `FrameworkReference` |
-
-## Commands
-
-Run from `dotnet/`. A JDK (17+) is needed for the Gradle/Smithy step of `generate`.
+## Use it in your own project
 
 ```sh
-dotnet run --project tools/FetchModel -- [--proxy URL]  # GET /smithy.json over h2c -> ../model/i6-api.smithy.json (verbatim bytes)
-dotnet run --project tools/Generate                     # gradlew :openapi:smithyBuild -> openapi/ -> kiota -> src/I6Example.Client/Generated/
-dotnet build I6Example.slnx                             # warnings are errors, AnalysisLevel latest-all
-dotnet format I6Example.slnx --verify-no-changes --exclude src/I6Example.Client/Generated   # lint
-dotnet test                                             # or: dotnet run --project tests/I6Example.Tests
-dotnet run --project src/I6Example.Cli -- [--proxy URL] # the example (default $I6_PROXY_URL, else http://127.0.0.1:8080)
+dotnet new console -n MyApp
+cp example/Program.cs MyApp/Program.cs
+dotnet add MyApp reference clients/I6Example.Clients.csproj   # or copy clients/ into your repo first
+dotnet run --project MyApp -- --proxy http://127.0.0.1:8080
 ```
 
-`generate` runs `model/gradlew` (`gradlew.bat` on Windows) with the working directory `model/`,
-empties `openapi/` and `src/I6Example.Client/Generated/`, copies the two `*.openapi.json` files
-unchanged, then runs `kiota generate --clean-output --exclude-backward-compatible` once per API
-(class `EchoAlphaClient` in `I6Example.EchoAlpha`, `EchoBetaClient` in `I6Example.EchoBeta`). It
-deletes Kiota's `.kiota.log` console log from the output folder; nothing generated is edited.
-Running it twice leaves the tree byte-identical (checked by hashing both folders).
+`clients/I6Example.Clients.csproj` is a class library holding both generated clients
+(`I6Example.EchoAlpha.EchoAlphaClient`, `I6Example.EchoBeta.EchoBetaClient`) and the Kiota
+runtime, `Microsoft.Kiota.Bundle` 2.2.0. Your project gets the runtime through the reference,
+so you don't add any packages yourself.
 
-Generated code is excluded from analyzers and style rules with `generated_code = true` in
-`.editorconfig` (Kiota also marks every file `// <auto-generated/>`).
+## Run
 
-CLI exit codes: 0 all checks passed, 1 a check failed / unexpected answer / proxy unreachable, 2 usage error.
+Needs the .NET 10 SDK.
+
+```sh
+dotnet run --project example                               # proxy from $I6_PROXY_URL, else http://127.0.0.1:8080
+dotnet run --project example -- --proxy http://127.0.0.1:18612
+```
+
+```
+ok   echo-alpha info: echo-alpha 0.1.0, instance 8e9850e8b58da5284783abe9b78aec2b
+ok   echo: "hello i6 hello i6 hello i6 " repeated 3, served by echo-alpha
+ok   echo-beta info: echo-beta 0.1.0, instance c02253f841332098a70f56ab773e0449
+ok   reverse: "✓ 6I ,ESSÜRG", 11 chars, tags [dotnet, kiota], served by echo-beta
+ok   repeat 0 -> ClientErrorResponseContent: HTTP 400, bad_request: invalid request body at `repeat`: must be at least 1, got 0 (x-amzn-errortype: BadRequest)
+All checks passed.
+```
+
+When the platform is down (about 0.3 s, exit code 1):
+
+```
+cannot reach the i6 proxy at http://127.0.0.1:1: Connection refused (127.0.0.1:1)
+Is the platform running? Pass --proxy URL or set I6_PROXY_URL.
+```
+
+Both projects use the stock `dotnet new` settings plus `RestorePackagesWithLockFile`, so
+`packages.lock.json` pins every package. The generated code builds with 0 warnings. No solution
+file is needed because `example` references `clients` directly.
+
+## Regenerate / fetch the model
+
+The tooling lives in [`../tools/dotnet`](../tools/dotnet/README.md):
+
+```sh
+dotnet run --project tools/dotnet -- fetch-model [--proxy URL]   # GET /smithy.json (h2c) -> model/i6-api.smithy.json
+dotnet run --project tools/dotnet -- generate                    # Smithy -> OpenAPI -> Kiota -> dotnet/clients/
+```
+
+`generate` runs the shared Gradle build (`model/gradlew -q :openapi:smithyBuild`; `gradlew.bat`
+on Windows). It copies the two OpenAPI documents verbatim to `tools/dotnet/openapi/`, runs Kiota
+1.40.0 (a local tool, `tools/dotnet/.config/dotnet-tools.json`) with `--clean-output` for each
+API, and writes `clients/I6Example.Clients.csproj`. Running it twice gives no diff. The OpenAPI
+documents are an intermediate codegen artifact, so they live with the tooling. Kiota's
+`kiota-lock.json` points at them. Versions: Smithy CLI / smithy-openapi 1.75.1 (Gradle 9.9.4,
+smithy-gradle-plugin 1.5.0), Kiota 1.40.0, Microsoft.Kiota.Bundle 2.2.0.
+
+smithy-openapi settings (`model/codegen/openapi/smithy-build.json`) are one projection per
+service plus `"useIntegerType": true`. Without it, Smithy `Integer`/`Long` become `type: number`,
+which is `double` in C#.
 
 ## Why Smithy → OpenAPI
 
 smithy-lang publishes Smithy code generators for Java, Kotlin, Swift, Rust, TypeScript, Python,
-Ruby and PHP (plus smithy-dafny, which targets Dafny-based libraries, not HTTP clients); there is
-none for C#/.NET, and the AWS SDK for .NET is not generated with a public Smithy generator. The
-official `smithy-openapi` plugin plus a mainstream OpenAPI generator is the supported way to get
-a C# client from a Smithy model.
-
-The only actively developed public Smithy → C# generator found is the community project
+Ruby and PHP. There is none for C#/.NET, and the AWS SDK for .NET is not generated with a public
+Smithy generator. The only active public Smithy → C# generator is the community project
 [NSmithy (thomaslaich/smithy-dotnet)](https://github.com/thomaslaich/smithy-dotnet) (MIT, v0.25.0,
-created 2026-04, ~19 stars, single maintainer, marked "Preview", built with AI coding agents per
-its README). It supports restJson1 clients, takes an injected `HttpClient` (so h2c would work the
-same way as here) and maps errors via `X-Amzn-Errortype`. In a throwaway trial it generated an
-`EchoAlphaClient` with `EchoAsync`/`InfoAsync` and per-shape exception classes (`BadRequest : Exception`)
-from this model without errors (pinning its own Smithy CLI 1.75.0 from NuGet; code is generated
-inside `dotnet build`, not committed). It is not used because it is neither official nor mainstream;
-it is the option to watch if a native, header-aware C# client matters. Two smaller repos named
-`smithy-csharp` (5 and 0 stars) were not evaluated.
+preview, single maintainer). It supports restJson1 clients and `HttpClient` injection, and maps
+errors by `X-Amzn-Errortype`. In a throwaway trial it generated per-shape exception types (incl.
+`BadRequest`) from this model without errors. It is not used because it is neither official nor
+mainstream, but it is the one to watch for a header-aware C# client.
 
-### smithy-openapi settings
+## h2c
 
-`model/codegen/openapi/smithy-build.json`: one projection per service (`echo-alpha`, `echo-beta`)
-and `"useIntegerType": true`, because by default Smithy `Integer`/`Long` become `type: number`
-(→ `double` in C#). No other settings: `onErrorStatusConflict: "oneOf"` was tried and rejected
-(see findings). The documents have no `servers` entry, so the base URL is set on the request adapter.
+Kiota's `DefaultRequestAdapter` creates its own `HttpClient` when you don't pass one, and that
+client sends HTTP/1.1, which the proxy answers with 505. So the example passes in an `HttpClient`
+set to `DefaultRequestVersion = 2.0` with `RequestVersionExact`. That works because it is a plain
+`HttpClient`, without Kiota's middleware chain (`KiotaClientFactory`). That chain has two traps
+for an h2c-only server:
 
-## h2c (HTTP/2 prior knowledge)
+- the retry and redirect handlers re-create the request for each new attempt without copying
+  `HttpRequestMessage.Version`, so a retried request goes out as HTTP/1.1;
+- when retries run out, the retry handler throws `AggregateException("Too many retries performed…")`
+  instead of the generated error type.
 
-The proxy only speaks HTTP/2 over cleartext with prior knowledge; HTTP/1.1 gets 505. Kiota's
-`DefaultRequestAdapter` creates a plain `HttpClient` when none is given, which sends HTTP/1.1.
-`H2c.cs` uses Kiota's supported hooks instead:
-
-1. `KiotaClientFactory.CreateDefaultHandlers(...)` + `KiotaClientFactory.Create(handlers, new SocketsHttpHandler { ConnectTimeout = 3 s })`
-   keeps Kiota's standard middleware chain;
-2. `DefaultRequestVersion = HttpVersion.Version20`, `DefaultVersionPolicy = RequestVersionExact`;
-3. **plus a last `DelegatingHandler` that sets `request.Version`/`VersionPolicy` on every request.**
-   Kiota's retry (and redirect) handler re-creates the request for each new attempt without
-   copying `Version`, so with only step 2 the *retried* request went out as HTTP/1.1 (verified
-   against Kestrel: the retry got "An HTTP/1.x request was sent to an HTTP/2 only endpoint");
-4. the `HttpClient` is passed to `new DefaultRequestAdapter(new AnonymousAuthenticationProvider(), httpClient: http) { BaseUrl = proxy }`.
-
-Timeouts and retries: `HttpClient.Timeout` 8 s, connect timeout 3 s, Kiota retries off
-(`RetryHandlerOption { MaxRetry = 0 }`; default is 3 retries 3 s apart on 429/503/504). Retries
-are off because after the last retry Kiota throws `AggregateException("Too many retries performed…")`
-instead of the generated error type. With nothing listening the CLI fails in well under a second
-(about 5 s wall clock including `dotnet run`'s build check):
-
-```
-i6-example: cannot reach the i6 proxy at http://127.0.0.1:1/ (Connection refused (127.0.0.1:1))
-  Is the platform running? Point --proxy or I6_PROXY_URL at it.
-```
-
-## Typed errors
-
-`smithy-openapi` turns each `@httpError` shape into a response for that status code, and Kiota
-generates an `ApiException` subclass per error response schema and an error mapping by status
-code (`"400" → ClientErrorResponseContent`, `"404" → NotFoundResponseContent`, `"503" →
-ServiceUnavailableResponseContent`, …). Kiota does not validate `minimum`, so `repeat: 0` is
-sent; the platform answers 400 and the client throws the generated type:
-
-```
-caught ClientErrorResponseContent: HTTP 400, code bad_request, message invalid request body at `repeat`: must be at least 1, got 0 (x-amzn-errortype: BadRequest)
-```
-
-Two catches:
-
-- **The type is `ClientError`, not `BadRequest`.** The model has two error shapes on 400
-  (`BadRequest`, `ClientError`) and two on 500 (`InternalError`, `ServerError`). OpenAPI has one
-  response per status code, and `smithy-openapi` keeps the last one listed, so `BadRequest` and
-  `InternalError` have no generated class at all. Every 400 throws `ClientErrorResponseContent`.
-- **`x-amzn-errortype` is invisible to dispatch.** restJson1 identifies the error by that header;
-  an OpenAPI client only sees the status code. The header is still readable from
-  `ApiException.ResponseHeaders`, which the example prints. Distinguishing `BadRequest` from
-  `ClientError` means switching on that header by hand.
-
-Generated names come from `smithy-openapi`'s schema naming: `<Operation>RequestContent`,
-`<Operation>ResponseContent`, `<ErrorShape>ResponseContent`. The error's `message` member is
-exposed as `MessageEscaped` because `ApiException.Message` already exists (Kiota overrides
-`Message` to return it).
-
-## Unicode
-
-`reverse` reverses by Unicode scalar value (`Rune`) and upper-cases with Unicode **full** case
-mapping: `"Grüße, i6 ✓"` → `"✓ 6I ,ESSÜRG"` (12 chars from 11), and `char_count` is 11, the
-scalar count of the input. .NET only has simple (1:1) case mapping (`"ß".ToUpperInvariant() == "ß"`),
-so `Expected.ToUpperFull` adds the one length-changing mapping in the demo text (ß → SS) on top of
-`Rune.ToUpperInvariant`. The live platform returns exactly that.
+If you want Kiota's middleware, add a last `DelegatingHandler` that sets `request.Version` and
+`VersionPolicy`, and set `RetryHandlerOption { MaxRetry = 0 }` or expect `AggregateException`.
 
 ## Findings
 
-### (a) Caused by the served model
+**Caused by the served model**
 
-1. **Shared status codes lose error shapes.** `BadRequest` and `ClientError` are both
-   `@httpError(400)`; `InternalError` and `ServerError` are both `@httpError(500)`. With default
-   settings `smithy-openapi` 1.75.1 emits a single `400` response
-   (`"description": "ClientError 400 response"`, schema `ClientErrorResponseContent`) and a single
-   `500` (`ServerErrorResponseContent`), **without any warning**; `BadRequest`/`InternalError`
-   disappear from the OpenAPI documents and from the generated C#. The documented alternative,
-   `"onErrorStatusConflict": "oneOf"`, produces `Echo400ErrorResponseContent: {"oneOf": [BadRequest, ClientError]}`
-   (no discriminator), which Kiota 1.40.0 cannot turn into an exception at all:
-
+1. **Two error shapes per status code.** `BadRequest` and `ClientError` are both
+   `@httpError(400)`; `InternalError` and `ServerError` are both `@httpError(500)`. OpenAPI has
+   one response per status code. With default settings smithy-openapi 1.75.1 keeps the last one
+   listed, without any warning. `BadRequest` and `InternalError` disappear, and every 400 throws
+   the generated `ClientErrorResponseContent`, as the run above shows (`x-amzn-errortype: BadRequest`).
+   The documented `"onErrorStatusConflict": "oneOf"` is worse with Kiota 1.40.0, which then drops
+   the 400/500 error mapping entirely:
    ```
-   warn: Kiota.Builder.KiotaBuilder[534942631]
-         OpenAPI warning: #/ - The schema Echo400ErrorResponseContent is a polymorphic type but does not define a discriminator. This will result in serialization errors.
+   OpenAPI warning: #/ - The schema Echo400ErrorResponseContent is a polymorphic type but does not define a discriminator. This will result in serialization errors.
    warn: Kiota.Builder.KiotaBuilder[15504111]
          Could not create error type for 400 in Echo
-   warn: Kiota.Builder.KiotaBuilder[15504111]
-         Could not create error type for 500 in Echo
    ```
+2. **`x-amzn-errortype` is ignored.** restJson1 identifies the error by that header; an OpenAPI
+   client only sees the status code. The header is still readable from `ApiException.ResponseHeaders`.
 
-   and the 400/500 entries vanish from `errorMapping` (plain `ApiException`). Default settings
-   are therefore kept.
+**Generator / tooling only**
 
-### (b) Generator / tooling quirks (independent of the model)
-
-1. **Stale OpenAPI after `fetch-model`.** `smithy-build.json` refers to the snapshot through
-   `"sources"`, which smithy-gradle-plugin 1.5.0 does not treat as a task input: after the model
-   changed, `:openapi:smithyBuild` reported `UP-TO-DATE` and the old documents were copied.
-   Fixed in `model/codegen/openapi/build.gradle.kts` by declaring `i6-api.smithy.json` as an
-   input of `smithyBuild`. (The other generator subprojects reference the snapshot the same way.)
-2. **Kiota retries downgrade to HTTP/1.1** (see h2c step 3) and **exhausted retries throw
-   `AggregateException`** instead of the generated error type (see timeouts). Both covered by tests.
-3. Kiota warns on every run because Smithy-derived OpenAPI has no `servers`:
-   ```
-   OpenAPI warning: #/ - A servers entry (v3) or host + basePath + schemes properties (v2) was not present in the OpenAPI description. The root URL will need to be set manually with the request adapter.
-   No server url found in the OpenAPI document. The base url will need to be set when using the client.
-   ```
-4. Kiota builds request builders from URL paths, so calls read `alpha.EchoAlpha.Echo.PostAsync(...)`
-   (path `/echo-alpha/echo`) rather than an `EchoAsync` operation method; the Smithy operation
-   names only survive as OpenAPI `operationId`s, which Kiota ignores for C#.
-5. Range constraints (`repeat` 1..100, `message` max 10000) become OpenAPI `minimum`/`maximum`/
-   `maxLength`, but Kiota does not validate them client-side; required members are nullable
-   properties.
-6. smithy-gradle-plugin 1.5.0 triggers a Gradle 9.9 deprecation (`Configuration.setVisible(boolean)`,
-   removed in Gradle 11), visible with `--warning-mode all`.
+- smithy-gradle-plugin 1.5.0 does not track `"sources"` in `smithy-build.json` as a task input,
+  so `smithyBuild` stayed `UP-TO-DATE` after the model changed. This is fixed in
+  `model/codegen/openapi/build.gradle.kts`.
+- The Kiota middleware problems with h2c are described above.
+- Every Kiota run warns `A servers entry (v3) … was not present in the OpenAPI description`.
+  Smithy-derived OpenAPI has no `servers`, so the base URL is set on the adapter.
+- Calls are built from URL paths (`alpha.EchoAlpha.Echo.PostAsync`), not operation names.
+  Model names come from smithy-openapi (`EchoRequestContent`, `ClientErrorResponseContent`).
+  The error's `message` member becomes `MessageEscaped`, because `ApiException.Message` already
+  exists.
+- Range constraints (`repeat` 1..100) are not validated client-side, so `repeat: 0` reaches the
+  server.
+- .NET upper-casing is 1:1 only (`"ß".ToUpperInvariant() == "ß"`). The expected `"✓ 6I ,ESSÜRG"`
+  follows Unicode full case mapping (ß → SS), which is what the platform returns.
