@@ -16,10 +16,10 @@ context reads via OpenSSL (`REQUESTS_CA_BUNDLE` is a `requests` setting and is
 ignored):
 
 ```sh
-SSL_CERT_FILE=/tmp/i6-live-tls/ca.pem uv run fetch_model.py https://localhost:38445
+SSL_CERT_FILE=/path/to/ca.pem uv run fetch_model.py https://localhost:8443
 ```
 
-Against `https://localhost:38445` and `http://127.0.0.1:38445` it writes the
+Against `https://localhost:8443` and `http://127.0.0.1:8443` it writes the
 same 24493 bytes that are committed, so `git diff model/` stays empty.
 
 `generate.py` needs Java (any version that runs Gradle 9.9.4) and network access

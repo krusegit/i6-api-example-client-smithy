@@ -17,10 +17,10 @@ with a top-level `"smithy"` key, and writes the body byte for byte. A private
 CA is trusted through Node's standard `NODE_EXTRA_CA_CERTS` variable:
 
 ```sh
-NODE_EXTRA_CA_CERTS=/tmp/i6-live-tls/ca.pem npm run fetch-model -- https://localhost:38445
+NODE_EXTRA_CA_CERTS=/path/to/ca.pem npm run fetch-model -- https://localhost:8443
 ```
 
-Against `https://localhost:38445` and `http://127.0.0.1:38445` it writes the
+Against `https://localhost:8443` and `http://127.0.0.1:8443` it writes the
 same 24493 bytes that are committed, so `git diff model/` stays empty. When
 the platform can't be reached it prints the error code (`ECONNREFUSED`,
 `UNABLE_TO_VERIFY_LEAF_SIGNATURE`, …) and a hint, and exits 1.

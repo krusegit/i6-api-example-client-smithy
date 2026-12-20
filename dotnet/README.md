@@ -66,8 +66,8 @@ standard `SSL_CERT_FILE` variable at the CA bundle; .NET on Linux reads it. Noth
 loads a CA or turns verification off. (On Windows and macOS, add the CA to the OS trust store.)
 
 ```sh
-SSL_CERT_FILE=/path/to/ca.pem dotnet run --project example -- https://localhost:38445
-dotnet run --project example -- http://127.0.0.1:38445   # cleartext works too
+SSL_CERT_FILE=/path/to/ca.pem dotnet run --project example -- https://localhost:8443
+dotnet run --project example -- http://127.0.0.1:8443   # cleartext works too
 ```
 
 ```
@@ -94,7 +94,7 @@ The quota check takes about 3 s (two retries, 1 s and 2 s apart). When the platf
 
 ```
 cannot reach the i6 platform at https://localhost:38499: Connection refused (localhost:38499)
-cannot reach the i6 platform at https://localhost:38445: The SSL connection could not be established, see inner exception. (The remote certificate is invalid because of errors in the certificate chain: PartialChain)
+cannot reach the i6 platform at https://localhost:8443: The SSL connection could not be established, see inner exception. (The remote certificate is invalid because of errors in the certificate chain: PartialChain)
 ```
 
 Both projects use the stock `dotnet new` settings plus `RestorePackagesWithLockFile` and

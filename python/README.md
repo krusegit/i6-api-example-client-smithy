@@ -95,8 +95,8 @@ failed call into a one-line error.
 
 ```sh
 uv run main.py                                   # $I6_BASE_URL, else https://localhost:8443
-SSL_CERT_FILE=/tmp/i6-live-tls/ca.pem uv run main.py https://localhost:38445
-uv run main.py http://127.0.0.1:38445            # cleartext HTTP/1.1
+SSL_CERT_FILE=/path/to/ca.pem uv run main.py https://localhost:8443
+uv run main.py http://127.0.0.1:8443            # cleartext HTTP/1.1
 ```
 
 Exit codes:
@@ -106,7 +106,7 @@ Exit codes:
   (platform down, TLS failure, unexpected response).
 * `2`: bad arguments.
 
-Live output (`https://localhost:38445` and `http://127.0.0.1:38445` print the same):
+Live output (`https://localhost:8443` and `http://127.0.0.1:8443` print the same):
 
 ```text
 PASS  echo: 'hello i6' x1 style=plain
@@ -135,7 +135,7 @@ error: calling i6 at https://localhost:38499 failed: ClientTimeoutError: A timeo
 Without `SSL_CERT_FILE` against the dev CA (exit 1):
 
 ```text
-error: calling i6 at https://localhost:38445 failed: SmithyError: [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: unable to get local issuer certificate (_ssl.c:1029)
+error: calling i6 at https://localhost:8443 failed: SmithyError: [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: unable to get local issuer certificate (_ssl.c:1029)
 ```
 
 ## Regenerate the clients / refresh the model

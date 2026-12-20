@@ -13,7 +13,7 @@ dotnet run --project tools/dotnet -- generate
   `"smithy"` key, then writes the body byte-for-byte to `model/i6-api.smithy.json`. The base URL
   is the argument, else `$I6_BASE_URL`, else `https://localhost:8443`. A private CA is trusted
   through `SSL_CERT_FILE` (.NET on Linux reads it), e.g.
-  `SSL_CERT_FILE=/tmp/i6-live-tls/ca.pem dotnet run --project tools/dotnet -- fetch-model https://localhost:38445`.
+  `SSL_CERT_FILE=/path/to/ca.pem dotnet run --project tools/dotnet -- fetch-model https://localhost:8443`.
   Against the live platform it writes the same bytes as the committed snapshot.
 - **generate** works in four steps:
   1. Runs `model/gradlew -q :openapi:smithyBuild` (`gradlew.bat` on Windows) with working

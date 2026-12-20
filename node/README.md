@@ -104,8 +104,8 @@ certificates or turns off verification. Exit codes:
   trace).
 - `2`: bad arguments.
 
-Output against the live platform (`https://localhost:38445`, exit 0, 2.2 s,
-most of it the retried `QuotaExceeded`; `http://127.0.0.1:38445` gives the
+Output against the live platform (`https://localhost:8443`, exit 0, 2.2 s,
+most of it the retried `QuotaExceeded`; `http://127.0.0.1:8443` gives the
 same):
 
 ```text

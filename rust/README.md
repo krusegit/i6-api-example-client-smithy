@@ -27,10 +27,10 @@ Each one runs the same calls:
    attempts the retry strategy made), `ValidationError` (`repeat: 0`; `field` and
    `reason`), `TooManySteps` (17 steps; `max`) and `EmptyPattern` (`step_index`).
 
-`idiomatic` against `https://localhost:38445`:
+`idiomatic` against `https://localhost:8443`:
 
 ```text
-base URL https://localhost:38445
+base URL https://localhost:8443
 echo: "hello i6" repeated=1 style=plain served_by=echo-alpha
 echo shout x2: "HELLO I6 HELLO I6 " style=shout
 transform: "DLR0W 6I"
@@ -48,10 +48,10 @@ EmptyPattern: step_index=0
 All checks passed.
 ```
 
-`functional` against `http://127.0.0.1:38445`:
+`functional` against `http://127.0.0.1:8443`:
 
 ```text
-base URL http://127.0.0.1:38445
+base URL http://127.0.0.1:8443
 echo (defaults): "hello i6" repeated=1 style=plain
 echo shout x2: "HELLO I6 HELLO I6 " repeated=2 style=shout
 transform: "DLR0W 6I"
@@ -194,9 +194,9 @@ which an application can't change. There is no `[workspace.lints]`, so
 From this directory:
 
 ```sh
-export SSL_CERT_FILE=/tmp/i6-live-tls/ca.pem   # only for a private CA
-cargo run -p idiomatic -- https://localhost:38445
-I6_BASE_URL=http://127.0.0.1:38445 cargo run -p functional
+export SSL_CERT_FILE=/path/to/ca.pem   # only for a private CA
+cargo run -p idiomatic -- https://localhost:8443
+I6_BASE_URL=http://127.0.0.1:8443 cargo run -p functional
 cargo clippy --all-targets    # functional: strict lints, all denied; idiomatic: default lints
 cargo fmt --check
 ```
@@ -231,7 +231,7 @@ Tooling lives outside this directory, in [`../tools/rust/`](../tools/rust/).
 Run from the repository root:
 
 ```sh
-SSL_CERT_FILE=/tmp/i6-live-tls/ca.pem cargo run --manifest-path tools/rust/Cargo.toml -- fetch-model https://localhost:38445
+SSL_CERT_FILE=/path/to/ca.pem cargo run --manifest-path tools/rust/Cargo.toml -- fetch-model https://localhost:8443
 cargo run --manifest-path tools/rust/Cargo.toml -- generate
 ```
 
@@ -263,7 +263,7 @@ the aws-smithy crates need at least 1.94.1.
   the platform also serves cleartext HTTP/1.1 on the same port.
 - Roots come from `rustls-native-certs`, which reads `SSL_CERT_FILE`
   (and `SSL_CERT_DIR`) in place of the system store. With
-  `SSL_CERT_FILE=/tmp/i6-live-tls/ca.pem` the dev CA is trusted. Without it, the
+  `SSL_CERT_FILE=/path/to/ca.pem` the dev CA is trusted. Without it, the
   handshake fails with `UnknownIssuer`. Verification is never turned off.
 - The default client also honours `HTTP_PROXY`/`HTTPS_PROXY`/`NO_PROXY`.
 

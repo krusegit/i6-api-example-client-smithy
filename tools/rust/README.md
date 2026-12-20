@@ -21,10 +21,10 @@ cargo run --manifest-path tools/rust/Cargo.toml -- generate
   private CA is trusted the same way as in the examples:
 
   ```sh
-  SSL_CERT_FILE=/tmp/i6-live-tls/ca.pem cargo run --manifest-path tools/rust/Cargo.toml -- fetch-model https://localhost:38445
+  SSL_CERT_FILE=/path/to/ca.pem cargo run --manifest-path tools/rust/Cargo.toml -- fetch-model https://localhost:8443
   ```
 
-  Against `https://localhost:38445` and `http://127.0.0.1:38445` it writes the
+  Against `https://localhost:8443` and `http://127.0.0.1:8443` it writes the
   same 24493 bytes as the committed model (`git diff model/` stays empty).
 - `generate` runs smithy-rs through the shared Gradle build
   (`model/gradlew --quiet :rust:clean :rust:smithyBuild`, `gradlew.bat` on
