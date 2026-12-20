@@ -3,7 +3,6 @@ name = "i6-example"
 version = "0.1.0"
 requires-python = ">=3.13"
 dependencies = [
-    "httpx[http2]==0.29.0",
     "i6-echo-alpha",
     "i6-echo-beta",
 ]

@@ -3,13 +3,24 @@
 This is a uv project of its own. Run the commands from this directory:
 
 ```sh
-uv run fetch_model.py [--proxy URL]   # GET <proxy>/smithy.json over h2c -> ../../model/i6-api.smithy.json
-uv run generate.py                    # ../../model -> ../../python/clients/<projection>/
+uv run fetch_model.py [BASE_URL]   # GET <base>/smithy.json -> ../../model/i6-api.smithy.json
+uv run generate.py                 # ../../model -> ../../python/clients/<projection>/
 ```
 
-`fetch_model.py` takes its proxy from `--proxy`, then `$I6_PROXY_URL`, then
-`http://127.0.0.1:8080`. It requires HTTP 200 and a JSON object with a top-level
-`"smithy"` key, and writes the body byte for byte.
+`fetch_model.py` takes its base URL from the first argument, then
+`$I6_BASE_URL`, then `https://localhost:8443`. It uses the standard library's
+`urllib.request` (HTTP/1.1, over TLS or cleartext), requires HTTP 200 and a JSON
+object with a top-level `"smithy"` key, and writes the body byte for byte. A
+private CA is trusted through `SSL_CERT_FILE`, which Python's default SSL
+context reads via OpenSSL (`REQUESTS_CA_BUNDLE` is a `requests` setting and is
+ignored):
+
+```sh
+SSL_CERT_FILE=/tmp/i6-live-tls/ca.pem uv run fetch_model.py https://localhost:38445
+```
+
+Against `https://localhost:38445` and `http://127.0.0.1:38445` it writes the
+same 24493 bytes that are committed, so `git diff model/` stays empty.
 
 `generate.py` needs Java (any version that runs Gradle 9.9.4) and network access
 on its first run. It does three things:

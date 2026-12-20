@@ -1,60 +1,79 @@
 # Python example: i6 API via smithy-python
 
-[`main.py`](main.py) is the whole example. It calls `echo-alpha` and `echo-beta`
-through the i6 proxy using clients that
+[`main.py`](main.py) (175 lines) is the whole example. It calls `echo-alpha` and
+`echo-beta` through the i6 proxy using clients that
 [smithy-python](https://github.com/smithy-lang/smithy-python) generated from the
-platform's Smithy model (`clients/echo-alpha`, `clients/echo-beta`). Its core:
+platform's Smithy model (`clients/echo-alpha`, `clients/echo-beta`). Every input,
+output and error type comes from the generated packages. The clients use their
+default transport, so there is no HTTP code in the example. Its core:
 
 ```python
-class H2cTransport:
-    """HTTP/2 cleartext with prior knowledge, the only protocol the i6 proxy speaks."""
+from i6_echo_alpha.client import EchoAlpha
+from i6_echo_alpha.models import EchoInput, EchoStyle, ForbiddenWord, QuotaExceeded
+from i6_echo_beta.client import EchoBeta
+from i6_echo_beta.models import (Case, CaseStyle, Replace, ReverseStruct, TooManySteps,
+    TransformInput, TransformUnionCase, TransformUnionReplace, TransformUnionReverse,
+    TransformUnionTruncate, Truncate)
+from smithy_core.interceptors import Interceptor, RequestContext
 
-    TIMEOUT_EXCEPTIONS = (httpx.TimeoutException,)  # retried as ClientTimeoutError
 
-    def __init__(self):
-        self.client = httpx.Client(http1=False, http2=True, timeout=httpx.Timeout(3.0, connect=2.0),
-                                   headers={"Accept-Encoding": "identity"})
+class AttemptCounter(Interceptor[Any, Any, Any, Any]):
+    """Counts transport attempts, so retries made by the client are visible."""
 
-    def send(self, request, *, request_config=None):
-        headers = [pair for field in request.fields.get_by_type("header") for pair in field.as_tuples()]
-        response = self.client.request(request.method, request.destination.build(),
-                                       headers=headers, content=request.consume_body())
-        fields = tuples_to_fields(response.headers.multi_items())
-        return HTTPResponse(status=response.status_code, fields=fields, body=response.content)
+    def __init__(self) -> None:
+        self.attempts = 0
 
-    def close(self):
-        self.client.close()
+    def read_before_attempt(self, context: RequestContext[Any, Any]) -> None:
+        self.attempts += 1
 
-retry = RetryStrategyOptions(retry_mode="standard", max_attempts=2)
-alpha = EchoAlpha(endpoint_uri=proxy, transport=H2cTransport(), retry_strategy=retry)
-beta = EchoBeta(endpoint_uri=proxy, transport=H2cTransport(), retry_strategy=retry)
+
+counter = AttemptCounter()
+alpha = EchoAlpha(endpoint_uri=base_url, interceptors=[counter])
+beta = EchoBeta(endpoint_uri=base_url)
 with alpha, beta:
-    reply = alpha.echo(EchoInput(message="hello i6 ", repeat=3))
-    result = beta.reverse(ReverseInput(text="Grüße, i6 ✓", tags=["demo"], uppercase=True))
+    reply = alpha.echo(EchoInput(message="hello i6"))  # repeat=1, style="plain" by default
+    reply = alpha.echo(EchoInput(message="hello i6 ", repeat=2, style=EchoStyle.SHOUT))
+
+    out = beta.transform(TransformInput(text="Hello, i6 world", steps=[
+        TransformUnionReverse(ReverseStruct()),
+        TransformUnionCase(Case(style=CaseStyle.UPPER)),
+        TransformUnionReplace(Replace(from_="O", to="0")),
+        TransformUnionTruncate(Truncate(max_chars=8)),
+    ]))
+    for applied in out.applied:                  # step_index, kind (StepKind), step, output
+        print(applied.step_index, applied.kind, applied.output)
+    print(out.result, out.stats)                 # DLR0W 6I {'chars_in': 15, ...}
+
     try:
-        alpha.echo(EchoInput(message="hello i6 ", repeat=0))
-    except BadRequest as err:  # generated error class, HTTP 400
-        print(err.response_metadata.http_status_code, err.code, err.message)
+        alpha.echo(EchoInput(message="top Secret plan"))
+    except ForbiddenWord as err:                 # generated error class
+        print(err.word)                          # secret
+    try:
+        alpha.echo(EchoInput(message="trigger:quota"))
+    except QuotaExceeded as err:                 # @retryable: raised after 3 attempts
+        print(err.retry_after_ms, counter.attempts)
 ```
 
-The full file also reads `--proxy URL`, verifies each reply in one line, and
-prints `PASS`/`FAIL` per check plus a summary.
+The full file also checks `ValidationError` (`repeat=0`), `TooManySteps`
+(17 steps) and `EmptyPattern`, prints `PASS`/`FAIL` per check, and turns a
+failed call into a one-line error.
 
 ## Use it in your own project
 
 1. Copy `main.py` and the generated packages, `clients/echo-alpha` and
    `clients/echo-beta`, into your project.
-2. Add them as dependencies (Python ≥ 3.13):
+2. Add them as dependencies (Python ≥ 3.13 for this example; the packages
+   themselves need ≥ 3.12):
 
    ```sh
-   uv add ./clients/echo-alpha ./clients/echo-beta "httpx[http2]==0.29.0"
+   uv add ./clients/echo-alpha ./clients/echo-beta
    ```
 
    When the directories are inside the project, uv makes them workspace members.
    The resulting `pyproject.toml` is this directory's:
 
    ```toml
-   dependencies = ["httpx[http2]==0.29.0", "i6-echo-alpha", "i6-echo-beta"]
+   dependencies = ["i6-echo-alpha", "i6-echo-beta"]
 
    [tool.uv.workspace]
    members = ["clients/echo-alpha", "clients/echo-beta"]
@@ -64,44 +83,60 @@ prints `PASS`/`FAIL` per check plus a summary.
    i6-echo-beta = { workspace = true }
    ```
 
-   With pip, use `pip install ./clients/echo-alpha ./clients/echo-beta "httpx[http2]"`.
-   The generated packages pull in `smithy-core`, `smithy-http` and
-   `smithy-aws-core` from PyPI. `h2` comes with the `httpx[http2]` extra.
+   With pip, use `pip install ./clients/echo-alpha ./clients/echo-beta`. The
+   generated packages pull in `smithy-core`, `smithy-http[aiohttp,urllib3]`,
+   `smithy-aws-core[json]` and `smithy-json` from PyPI, so the default transports
+   (urllib3 for the sync client, aiohttp for the async one) need no extra step.
+3. If the platform uses a private CA, point OpenSSL's standard variable at it:
+   `SSL_CERT_FILE=/path/to/ca.pem`. `REQUESTS_CA_BUNDLE` is a `requests`
+   setting and has no effect here (see [Transport](#transport)).
 
 ## Run
 
 ```sh
-uv run main.py                               # http://127.0.0.1:8080, or $I6_PROXY_URL if set
-uv run main.py --proxy http://127.0.0.1:18612
+uv run main.py                                   # $I6_BASE_URL, else https://localhost:8443
+SSL_CERT_FILE=/tmp/i6-live-tls/ca.pem uv run main.py https://localhost:38445
+uv run main.py http://127.0.0.1:38445            # cleartext HTTP/1.1
 ```
 
 Exit codes:
 
-* `0`: all 5 checks passed.
-* `1`: a check failed, or a call failed (platform down, timeout, unexpected response).
+* `0`: all 10 checks passed.
+* `1`: a check failed, an expected error didn't happen, or a call failed
+  (platform down, TLS failure, unexpected response).
 * `2`: bad arguments.
 
-Live output:
+Live output (`https://localhost:38445` and `http://127.0.0.1:38445` print the same):
 
 ```text
-PASS  echo-alpha info: echo-alpha 0.1.0
-PASS  echo: 'hello i6 hello i6 hello i6 ' x3
-PASS  echo-beta info: echo-beta 0.1.0
-PASS  reverse: '✓ 6I ,ESSÜRG' char_count=11
-PASS  typed error: BadRequest HTTP 400 bad_request: invalid request body at `repeat`: must be at least 1, got 0
-All 5 checks passed.
+PASS  echo: 'hello i6' x1 style=plain
+PASS  echo shout: 'HELLO I6 HELLO I6 ' x2 style=shout
+PASS  ForbiddenWord: word=secret
+PASS  QuotaExceeded: retry_after_ms=1000 attempts=3
+PASS  ValidationError: field=repeat reason=must be at least 1, got 0
+PASS  transform: 'DLR0W 6I'
+      step 0 reverse  -> 'dlrow 6i ,olleH'
+      step 1 case     -> 'DLROW 6I ,OLLEH'
+      step 2 replace  -> 'DLR0W 6I ,0LLEH'
+      step 3 truncate -> 'DLR0W 6I'
+PASS  applied: 4 steps, each with kind, step and output
+PASS  stats: {'chars_in': 15, 'chars_out': 8, 'steps': 4}
+PASS  TooManySteps: max=16
+PASS  EmptyPattern: step_index=1
+All 10 checks passed.
 ```
 
-Platform down (`--proxy http://127.0.0.1:1`, exit 1, about 0.5 s):
+Platform down (`https://localhost:38499`, exit 1, about 0.4 s):
 
 ```text
-error: calling the i6 proxy at http://127.0.0.1:1 failed: [Errno 111] Connection refused
-Is the platform running? Pass --proxy URL or set I6_PROXY_URL.
+error: calling i6 at https://localhost:38499 failed: ClientTimeoutError: A timeout error occurred (NewConnectionError: HTTPSConnection(host='localhost', port=38499): Failed to establish a new connection: [Errno 111] Connection refused).
 ```
 
-The reverse check expects `text[::-1].upper()`. That reverses by Unicode scalar
-values, then applies full Unicode uppercasing, so `ß` becomes `SS`: `"✓ 6I ,ESSÜRG"`.
-It also expects `char_count == len(text)`, the input's scalar-value count, which is 11.
+Without `SSL_CERT_FILE` against the dev CA (exit 1):
+
+```text
+error: calling i6 at https://localhost:38445 failed: SmithyError: [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: unable to get local issuer certificate (_ssl.c:1029)
+```
 
 ## Regenerate the clients / refresh the model
 
@@ -109,8 +144,8 @@ The tooling lives outside this directory, in [`../tools/python`](../tools/python
 
 ```sh
 cd ../tools/python
-uv run fetch_model.py --proxy http://127.0.0.1:18612   # -> model/i6-api.smithy.json, byte for byte
-uv run generate.py                                     # -> python/clients/ (needs Java + network)
+uv run fetch_model.py [BASE_URL]   # -> model/i6-api.smithy.json, byte for byte
+uv run generate.py                 # -> python/clients/ (needs Java + network)
 ```
 
 ## Generator
@@ -118,56 +153,70 @@ uv run generate.py                                     # -> python/clients/ (nee
 The generator is smithy-python's native Smithy generator,
 `software.amazon.smithy.python.codegen:core` (plugin `python-client-codegen`). It's
 pre-release: it's not on Maven Central, so `generate.py` builds it from a pinned
-source commit (`9293f66b…`, version 0.7.0). It's the official Smithy generator for
-Python, and it maps restJson1 errors to typed exceptions using the
-`x-amzn-errortype` header. The tools README covers the details.
+source commit (`9293f66b…`, version 0.7.0). It generates a sync client
+(`i6_echo_alpha.client`) and an asyncio one (`i6_echo_alpha.aio.client`) with
+the same models; the example uses the sync one.
 
 Versions are locked in `uv.lock`: smithy-core 0.15.1, smithy-http 0.12.0,
-smithy-aws-core 0.18.0, smithy-json 0.9.0, httpx 0.29.0 and h2 4.4.1.
+smithy-aws-core 0.18.0, smithy-json 0.9.0, urllib3 2.8.1 and aiohttp 3.14.5.
 
-## h2c note
+## Transport
 
-The proxy accepts only HTTP/2 cleartext with prior knowledge. None of
-smithy-python's own transports can do that:
+The generated `Config` defaults to smithy-http's `Urllib3HTTPClient` (sync) or
+`AIOHTTPClient` (async). Both speak HTTP/1.1 only: over `https://`, urllib3
+offers only `http/1.1` in ALPN, and over `http://` it sends plain HTTP/1.1. The
+model's `restJson1` `http: ["h2", "http/1.1"]` list is copied into the generated
+schema but doesn't select a transport. The proxy serves HTTP/1.1 on the same
+port, so nothing needs configuring.
 
-* The sync default, `Urllib3HTTPClient`, gets an untyped `CallError`:
-  `Unknown error for operation i6.echo_alpha#Info - status: 505 - reason: 505`.
-* The async default, `AIOHTTPClient`, also speaks only HTTP/1.1.
-* `AWSCRTHTTPClient` negotiates HTTP/2 only through TLS ALPN. For `http://` it
-  sends HTTP/1.1. Against an h2c-only server, `force_http_2=True` fails with
-  `AWS_ERROR_INVALID_STATE`.
+urllib3 builds its TLS context without a CA file, so it calls
+`SSLContext.load_default_certs()`, and OpenSSL reads `SSL_CERT_FILE` (and
+`SSL_CERT_DIR`). That variable replaces the system trust store for the process,
+so the file must contain every CA you need. urllib3 doesn't use `certifi`, and
+`REQUESTS_CA_BUNDLE` is ignored.
 
-The generated `Config` has a `transport` hook that takes any object with
-`TIMEOUT_EXCEPTIONS`, `send()` and `close()`. `main.py` passes a small httpx
-adapter with `http1=False, http2=True`. The example uses the sync clients, because
-the async ones need the same adapter and only add asyncio.
-
-Timeouts are set on that transport (2 s connect, 3 s read). Retries are capped
-through the generated config's `retry_strategy` at 2 attempts. A refused
-connection isn't retried. A silent server fails after about 6 s.
+Default timeouts are 60 s for connect and 60 s for read. A refused connection
+surfaces as `ClientTimeoutError`, which is retry-safe, so it is tried 3 times
+(with a backoff of a few tens of milliseconds) before failing.
 
 ## Findings
 
-**Caused by the served model:** none. The model validates (809 shapes) and
-generates without warnings, and all live checks pass.
-
-**smithy-python quirks:**
-
-1. The generator isn't published, and its build requires exactly a Java 17
-   toolchain.
-2. The restJson1 trait's `"http": ["h2c"]` is ignored. The default transport is
-   still HTTP/1.1, so a custom transport is required (see above).
-3. The output depends on the host's `python3`: the generator runs `ruff` and
-   `pyright` if `python3 -m …` finds them. It logs
-   `[WARNING] Unable to find the pyright package. Skipping type checking.`
-   Without ruff, every file came out formatted differently. The tooling pins
-   this, along with pandoc.
-4. Its per-file `python3 <file>` check never runs. It tests
-   `Path.endsWith(".py")`, which compares whole path elements.
-5. The generated `Config.http_request_config` (read timeout) is never passed to
-   the transport by smithy-core 0.15.1.
-6. `@range`/`@length` aren't enforced client-side, so `repeat: 0` reaches the
-   server, and the server's 400 comes back as the generated `BadRequest`. The
-   error's `message` member becomes the exception's `message`.
-7. Models are built at runtime (`models.py`), with types in `models.pyi`. Each
-   package also gets a `tests/` directory that needs `smithy_test`.
+* **Typed errors:** one class per error shape, generated per package: alpha has
+  `ForbiddenWord`, `OutputTooLarge`, `QuotaExceeded`; beta has `TooManySteps`,
+  `EmptyPattern`, `ResultTooLarge`. The `i6` platform errors (`ValidationError`
+  and so on) are generated into each package, so
+  `i6_echo_alpha.models.ValidationError` and
+  `i6_echo_beta.models.ValidationError` are different classes. Dispatch reads
+  `x-amzn-errortype`, so the 400 (`ValidationError`/`BadRequest`/`TooManySteps`)
+  and 422 (`ForbiddenWord`/`OutputTooLarge`, `EmptyPattern`/`ResultTooLarge`)
+  collisions don't matter: `TooManySteps` and `OutputTooLarge` arrive as
+  themselves.
+* **@retryable:** honoured. The generated `QuotaExceeded` has
+  `is_retry_safe=True`, and the default standard strategy makes 3 attempts.
+  Because it isn't `throttling: true`, the backoff is the non-throttling one:
+  full jitter on a 50 ms base (observed gaps of 32 ms and 82 ms in the proxy
+  log). The body's `retry_after_ms` isn't read; the only server hint the
+  strategy uses is an `x-amz-retry-after` header (milliseconds), which i6
+  doesn't send.
+* **Enums:** members are typed `str` in the models, and `EchoStyle`, `CaseStyle`
+  and `StepKind` are `StrEnum`s with smithy-core's `UnknownEnumMixin`. An
+  unknown value received from the server becomes a synthetic member
+  (`<StepKind.<smithy-unknown:zap>: 'zap'>`) whose value is the raw string, so
+  it still compares equal to `"zap"`. Unknown values are sent unchecked; the
+  server answers `ValidationError`.
+* **Unions:** one dataclass per variant (`TransformUnionReverse(value=...)` and
+  so on) plus `TransformUnionUnknown`. Serializing the unknown variant raises
+  `SerializationError`. Received unknown variants become
+  `TransformUnionUnknown(tag='unknown')`: the tag is the literal `'unknown'`,
+  not the wire key (checked offline with the generated deserializer).
+* **Maps:** `stats` is a plain `dict[str, int]`.
+* **Defaults:** `repeat` and `style` default to `None` in `EchoInput` and are
+  omitted from the request (`{"message":"hello i6"}`); the server applies the
+  model's defaults.
+* **Constraints:** required members are checked before sending (a missing
+  `message` raises `TypeError: Invalid Echo input: missing required member
+  'message'`); `@range` and `@length` are not, so `repeat=0` and a 10001-character
+  message reach the server and come back as `ValidationError`.
+* **Generator quirks:** it isn't published and needs exactly Java 17; its output
+  depends on the `ruff`/`pandoc` it finds; each package gets a `tests/`
+  directory that needs `smithy_test`. See the tools README.
