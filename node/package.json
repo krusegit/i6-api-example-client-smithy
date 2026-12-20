@@ -1,0 +1,38 @@
+{
+  "name": "i6-api-example-client-smithy-node",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Example i6 API client generated from the platform's Smithy model (smithy-typescript).",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "i6-example": "src/main.ts"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "workspaces": [
+    "generated/echo-alpha",
+    "generated/echo-beta"
+  ],
+  "scripts": {
+    "fetch-model": "node scripts/fetch-model.ts",
+    "generate": "node scripts/generate.ts",
+    "build": "npm run build:cjs --workspaces && npm run build:types --workspaces",
+    "typecheck": "tsc -p tsconfig.json",
+    "lint": "biome check --error-on-warnings && node scripts/check-lines.ts",
+    "test": "node --test \"test/**/*.test.ts\"",
+    "start": "node src/main.ts",
+    "i6-example": "node src/main.ts"
+  },
+  "dependencies": {
+    "@i6-example/echo-alpha-client": "0.1.0",
+    "@i6-example/echo-beta-client": "0.1.0",
+    "@smithy/node-http-handler": "4.14.2"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.11",
+    "@types/node": "24.19.5",
+    "typescript": "7.1.2"
+  }
+}

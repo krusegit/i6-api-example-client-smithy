@@ -1,0 +1,20 @@
+# This is a Gradle generated file for dependency locking.
+# Manual edits can break the build and are not advised.
+# This file is expected to be part of source control.
+# To regenerate this file, run: ./gradlew :python:dependencies --write-locks
+software.amazon.smithy:smithy-aws-traits:1.75.1=smithyBuild
+software.amazon.smithy:smithy-build:1.75.1=smithyBuild,smithyCli
+software.amazon.smithy:smithy-cli:1.75.1=smithyCli
+software.amazon.smithy:smithy-codegen-core:1.75.1=smithyBuild
+software.amazon.smithy:smithy-diff:1.75.1=smithyBuild,smithyCli
+software.amazon.smithy:smithy-jmespath:1.75.1=smithyBuild,smithyCli
+software.amazon.smithy:smithy-model-jmespath:1.75.1=smithyBuild
+software.amazon.smithy:smithy-model:1.75.1=smithyBuild,smithyCli
+software.amazon.smithy:smithy-protocol-test-traits:1.75.1=smithyBuild
+software.amazon.smithy:smithy-protocol-traits:1.75.1=smithyBuild
+software.amazon.smithy:smithy-rules-engine:1.75.1=smithyBuild
+software.amazon.smithy:smithy-smoke-test-traits:1.75.1=smithyBuild
+software.amazon.smithy:smithy-syntax:1.75.1=smithyCli
+software.amazon.smithy:smithy-utils:1.75.1=smithyBuild,smithyCli
+software.amazon.smithy:smithy-waiters:1.75.1=smithyBuild
+empty=annotationProcessor,compileClasspath,runtimeClasspath,testAnnotationProcessor,testCompileClasspath,testRuntimeClasspath,testSmithyBuild

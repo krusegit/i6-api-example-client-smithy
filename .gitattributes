@@ -1,0 +1,6 @@
+# Keep line endings stable on every OS so `generate` is reproducible and the
+# committed model snapshot / generated code never shows spurious diffs.
+* text=auto eol=lf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.jar binary

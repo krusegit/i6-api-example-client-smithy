@@ -1,0 +1,21 @@
+# Every Smithy tool used to generate the clients, pinned exactly.
+[versions]
+smithy = "1.75.1"
+smithy-gradle-plugin = "1.5.0"
+smithy-rs = "0.1.44"
+smithy-typescript = "0.56.0"
+# smithy-python's Java generator is not published; `python/` builds it from a pinned
+# commit (see settings.gradle.kts). This is the version that source tree declares.
+smithy-python = "0.7.0"
+
+[libraries]
+smithy-cli = { module = "software.amazon.smithy:smithy-cli", version.ref = "smithy" }
+smithy-aws-traits = { module = "software.amazon.smithy:smithy-aws-traits", version.ref = "smithy" }
+smithy-openapi = { module = "software.amazon.smithy:smithy-openapi", version.ref = "smithy" }
+smithy-rs-codegen-client = { module = "software.amazon.smithy.rust:codegen-client", version.ref = "smithy-rs" }
+smithy-typescript-codegen = { module = "software.amazon.smithy.typescript:smithy-typescript-codegen", version.ref = "smithy-typescript" }
+smithy-aws-typescript-codegen = { module = "software.amazon.smithy.typescript:smithy-aws-typescript-codegen", version.ref = "smithy-typescript" }
+smithy-python-codegen = { module = "software.amazon.smithy.python.codegen:core", version.ref = "smithy-python" }
+
+[plugins]
+smithy-base = { id = "software.amazon.smithy.gradle.smithy-base", version.ref = "smithy-gradle-plugin" }

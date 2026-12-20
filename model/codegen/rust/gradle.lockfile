@@ -1,0 +1,35 @@
+# This is a Gradle generated file for dependency locking.
+# Manual edits can break the build and are not advised.
+# This file is expected to be part of source control.
+# To regenerate this file, run: ./gradlew :rust:dependencies --write-locks
+com.fasterxml.jackson.core:jackson-annotations:2.13.0=smithyBuild
+com.fasterxml.jackson.core:jackson-core:2.13.0=smithyBuild
+com.fasterxml.jackson.core:jackson-databind:2.13.0=smithyBuild
+com.fasterxml.jackson.dataformat:jackson-dataformat-cbor:2.13.0=smithyBuild
+com.fasterxml.jackson:jackson-bom:2.13.0=smithyBuild
+com.google.code.gson:gson:2.8.1=smithyBuild
+com.moandjiezana.toml:toml4j:0.7.2=smithyBuild
+org.jetbrains.kotlin:kotlin-stdlib-jdk7:2.1.0=smithyBuild
+org.jetbrains.kotlin:kotlin-stdlib-jdk8:2.1.0=smithyBuild
+org.jetbrains.kotlin:kotlin-stdlib:2.1.0=smithyBuild
+org.jetbrains:annotations:13.0=smithyBuild
+org.jsoup:jsoup:1.16.2=smithyBuild
+software.amazon.smithy.rust:codegen-client:0.1.44=smithyBuild
+software.amazon.smithy.rust:codegen-core:0.1.44=smithyBuild
+software.amazon.smithy.rust:rust-runtime:0.1.44=smithyBuild
+software.amazon.smithy:smithy-aws-traits:1.75.1=smithyBuild
+software.amazon.smithy:smithy-build:1.74.1=smithyBuild
+software.amazon.smithy:smithy-build:1.75.1=smithyCli
+software.amazon.smithy:smithy-cli:1.75.1=smithyCli
+software.amazon.smithy:smithy-codegen-core:1.74.1=smithyBuild
+software.amazon.smithy:smithy-diff:1.75.1=smithyBuild,smithyCli
+software.amazon.smithy:smithy-jmespath:1.75.1=smithyBuild,smithyCli
+software.amazon.smithy:smithy-model-jmespath:1.74.1=smithyBuild
+software.amazon.smithy:smithy-model:1.75.1=smithyBuild,smithyCli
+software.amazon.smithy:smithy-protocol-test-traits:1.74.1=smithyBuild
+software.amazon.smithy:smithy-protocol-traits:1.75.1=smithyBuild
+software.amazon.smithy:smithy-rules-engine:1.74.1=smithyBuild
+software.amazon.smithy:smithy-syntax:1.75.1=smithyCli
+software.amazon.smithy:smithy-utils:1.75.1=smithyBuild,smithyCli
+software.amazon.smithy:smithy-waiters:1.74.1=smithyBuild
+empty=annotationProcessor,compileClasspath,runtimeClasspath,testAnnotationProcessor,testCompileClasspath,testRuntimeClasspath,testSmithyBuild

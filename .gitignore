@@ -1,0 +1,30 @@
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+
+# Gradle / Smithy build output (generated code is copied out of it)
+.gradle/
+build/
+.kotlin/
+
+# Rust
+target/
+
+# .NET
+bin/
+obj/
+*.user
+TestResults/
+
+# Node
+node_modules/
+*.tsbuildinfo
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/

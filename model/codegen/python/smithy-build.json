@@ -1,0 +1,26 @@
+{
+  "version": "1.0",
+  "sources": [
+    "../../i6-api.smithy.json"
+  ],
+  "projections": {
+    "echo-alpha": {
+      "plugins": {
+        "python-client-codegen": {
+          "service": "i6.echo_alpha#EchoAlpha",
+          "module": "i6_echo_alpha",
+          "moduleVersion": "0.1.0"
+        }
+      }
+    },
+    "echo-beta": {
+      "plugins": {
+        "python-client-codegen": {
+          "service": "i6.echo_beta#EchoBeta",
+          "module": "i6_echo_beta",
+          "moduleVersion": "0.1.0"
+        }
+      }
+    }
+  }
+}

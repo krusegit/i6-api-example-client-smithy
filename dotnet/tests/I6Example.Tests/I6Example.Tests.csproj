@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsTestProject>true</IsTestProject>
+    <OutputType>Exe</OutputType>
+    <!-- Test classes are public by xunit convention; XML docs for them add nothing. -->
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Kestrel, for the in-process h2c server in H2cTransportTests. -->
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="xunit.v3" />
+    <Using Include="Xunit" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/I6Example.Client/I6Example.Client.csproj" />
+    <ProjectReference Include="../../src/I6Example.Cli/I6Example.Cli.csproj" />
+    <ProjectReference Include="../../tools/FetchModel/FetchModel.csproj" />
+  </ItemGroup>
+</Project>

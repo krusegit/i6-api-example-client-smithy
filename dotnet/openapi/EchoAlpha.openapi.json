@@ -1,0 +1,399 @@
+{
+    "openapi": "3.0.2",
+    "info": {
+        "title": "echo-alpha",
+        "version": "0.1.0",
+        "description": "Proof-of-concept upstream API: echoes messages back, optionally repeated."
+    },
+    "paths": {
+        "/echo-alpha/echo": {
+            "post": {
+                "description": "Echo a message\n\nReturns `message` concatenated `repeat` times (no separator).",
+                "operationId": "Echo",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/EchoRequestContent"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "description": "Echo 200 response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/EchoResponseContent"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "ClientError 400 response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ClientErrorResponseContent"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "NotFound 404 response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/NotFoundResponseContent"
+                                }
+                            }
+                        }
+                    },
+                    "415": {
+                        "description": "UnsupportedMediaType 415 response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/UnsupportedMediaTypeResponseContent"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "ServerError 500 response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ServerErrorResponseContent"
+                                }
+                            }
+                        }
+                    },
+                    "502": {
+                        "description": "BadGateway 502 response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/BadGatewayResponseContent"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "ServiceUnavailable 503 response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ServiceUnavailableResponseContent"
+                                }
+                            }
+                        }
+                    },
+                    "504": {
+                        "description": "GatewayTimeout 504 response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/GatewayTimeoutResponseContent"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/echo-alpha/info": {
+            "get": {
+                "description": "Identity and uptime of the serving instance\n\nReports the API name, version, instance id and uptime.",
+                "operationId": "Info",
+                "responses": {
+                    "200": {
+                        "description": "Info 200 response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/InfoResponseContent"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "ClientError 400 response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ClientErrorResponseContent"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "NotFound 404 response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/NotFoundResponseContent"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "ServerError 500 response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ServerErrorResponseContent"
+                                }
+                            }
+                        }
+                    },
+                    "502": {
+                        "description": "BadGateway 502 response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/BadGatewayResponseContent"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "ServiceUnavailable 503 response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ServiceUnavailableResponseContent"
+                                }
+                            }
+                        }
+                    },
+                    "504": {
+                        "description": "GatewayTimeout 504 response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/GatewayTimeoutResponseContent"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    },
+    "components": {
+        "schemas": {
+            "BadGatewayResponseContent": {
+                "type": "object",
+                "description": "502: the proxy could not reach the API or got an invalid response.",
+                "properties": {
+                    "code": {
+                        "type": "string",
+                        "description": "Machine-readable snake_case error code, e.g. `bad_request`."
+                    },
+                    "message": {
+                        "type": "string",
+                        "description": "Human-readable error message."
+                    }
+                },
+                "required": [
+                    "code",
+                    "message"
+                ]
+            },
+            "ClientErrorResponseContent": {
+                "type": "object",
+                "description": "Any other 4xx status chosen by the API (e.g. 409); the response's status is the actual one.",
+                "properties": {
+                    "code": {
+                        "type": "string",
+                        "description": "Machine-readable snake_case error code, e.g. `bad_request`."
+                    },
+                    "message": {
+                        "type": "string",
+                        "description": "Human-readable error message."
+                    }
+                },
+                "required": [
+                    "code",
+                    "message"
+                ]
+            },
+            "EchoRequestContent": {
+                "type": "object",
+                "description": "Message to echo back.",
+                "properties": {
+                    "message": {
+                        "type": "string",
+                        "maxLength": 10000,
+                        "description": "Text to echo, at most 10000 characters."
+                    },
+                    "repeat": {
+                        "type": "integer",
+                        "default": 1,
+                        "maximum": 100,
+                        "minimum": 1,
+                        "description": "How many times to repeat the message.",
+                        "format": "int32"
+                    }
+                },
+                "required": [
+                    "message"
+                ]
+            },
+            "EchoResponseContent": {
+                "type": "object",
+                "description": "Echoed message.",
+                "properties": {
+                    "message": {
+                        "type": "string",
+                        "description": "The message repeated `repeated` times."
+                    },
+                    "repeated": {
+                        "type": "integer",
+                        "maximum": 4294967295,
+                        "minimum": 0,
+                        "description": "Number of repetitions applied.",
+                        "format": "int64"
+                    },
+                    "served_by": {
+                        "type": "string",
+                        "description": "Name of the API that served the request."
+                    },
+                    "instance": {
+                        "type": "string",
+                        "description": "Instance id of the serving process."
+                    }
+                },
+                "required": [
+                    "instance",
+                    "message",
+                    "repeated",
+                    "served_by"
+                ]
+            },
+            "GatewayTimeoutResponseContent": {
+                "type": "object",
+                "description": "504: the API did not answer in time.",
+                "properties": {
+                    "code": {
+                        "type": "string",
+                        "description": "Machine-readable snake_case error code, e.g. `bad_request`."
+                    },
+                    "message": {
+                        "type": "string",
+                        "description": "Human-readable error message."
+                    }
+                },
+                "required": [
+                    "code",
+                    "message"
+                ]
+            },
+            "InfoResponseContent": {
+                "type": "object",
+                "description": "Identity and uptime of the serving instance.",
+                "properties": {
+                    "name": {
+                        "type": "string",
+                        "description": "API name."
+                    },
+                    "version": {
+                        "type": "string",
+                        "description": "API version."
+                    },
+                    "instance": {
+                        "type": "string",
+                        "description": "Instance id of the serving process."
+                    },
+                    "uptime_ms": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "description": "Milliseconds since the instance started.",
+                        "format": "int64"
+                    }
+                },
+                "required": [
+                    "instance",
+                    "name",
+                    "uptime_ms",
+                    "version"
+                ]
+            },
+            "NotFoundResponseContent": {
+                "type": "object",
+                "description": "404: the addressed resource or operation does not exist.",
+                "properties": {
+                    "code": {
+                        "type": "string",
+                        "description": "Machine-readable snake_case error code, e.g. `bad_request`."
+                    },
+                    "message": {
+                        "type": "string",
+                        "description": "Human-readable error message."
+                    }
+                },
+                "required": [
+                    "code",
+                    "message"
+                ]
+            },
+            "ServerErrorResponseContent": {
+                "type": "object",
+                "description": "Any other 5xx status chosen by the API; the response's status is the actual one.",
+                "properties": {
+                    "code": {
+                        "type": "string",
+                        "description": "Machine-readable snake_case error code, e.g. `bad_request`."
+                    },
+                    "message": {
+                        "type": "string",
+                        "description": "Human-readable error message."
+                    }
+                },
+                "required": [
+                    "code",
+                    "message"
+                ]
+            },
+            "ServiceUnavailableResponseContent": {
+                "type": "object",
+                "description": "503: no healthy instance of the API, or the proxy is overloaded.",
+                "properties": {
+                    "code": {
+                        "type": "string",
+                        "description": "Machine-readable snake_case error code, e.g. `bad_request`."
+                    },
+                    "message": {
+                        "type": "string",
+                        "description": "Human-readable error message."
+                    }
+                },
+                "required": [
+                    "code",
+                    "message"
+                ]
+            },
+            "UnsupportedMediaTypeResponseContent": {
+                "type": "object",
+                "description": "415: the request body is not `application/json`.",
+                "properties": {
+                    "code": {
+                        "type": "string",
+                        "description": "Machine-readable snake_case error code, e.g. `bad_request`."
+                    },
+                    "message": {
+                        "type": "string",
+                        "description": "Human-readable error message."
+                    }
+                },
+                "required": [
+                    "code",
+                    "message"
+                ]
+            }
+        }
+    }
+}
