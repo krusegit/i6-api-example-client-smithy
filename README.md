@@ -113,7 +113,7 @@ To run the platform locally, start `echo-alpha`, `echo-beta` and `i6-api-proxy -
 
 "Live" = observed against the platform; "code" = read from the generated code or generator; "offline"
 = tested against a stub or by feeding the generated deserializer. **Changed** marks what the
-platform's `Retry-After` header (sent with `QuotaExceeded` since platform commit `bcb9e21`) changed.
+platform's `Retry-After` header (sent with `QuotaExceeded` since platform commit `c0defc9`) changed.
 
 | | smithy-rs (Rust) | smithy-typescript (Node) | smithy-python | smithy-openapi + Kiota (.NET) |
 |---|---|---|---|---|
