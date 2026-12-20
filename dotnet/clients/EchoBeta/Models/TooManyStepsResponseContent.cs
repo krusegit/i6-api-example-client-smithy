@@ -6,17 +6,17 @@ using Microsoft.Kiota.Abstractions;
 using System.Collections.Generic;
 using System.IO;
 using System;
-namespace I6Example.EchoAlpha.Models
+namespace I6Example.EchoBeta.Models
 {
     /// <summary>
-    /// Any other 4xx status chosen by the API (e.g. 409); the response&apos;s status is the actual one.
+    /// The pipeline has more than 16 steps.
     /// </summary>
     [global::System.CodeDom.Compiler.GeneratedCode("Kiota", "1.0.0")]
-    public partial class ClientErrorResponseContent : ApiException, IAdditionalDataHolder, IParsable
+    public partial class TooManyStepsResponseContent : ApiException, IAdditionalDataHolder, IParsable
     {
         /// <summary>Stores additional data not described in the OpenAPI description found when deserializing. Can be used for serialization as well.</summary>
         public IDictionary<string, object> AdditionalData { get; set; }
-        /// <summary>Machine-readable snake_case error code, e.g. `bad_request`.</summary>
+        /// <summary>The code property</summary>
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
 #nullable enable
         public string? Code { get; set; }
@@ -24,9 +24,11 @@ namespace I6Example.EchoAlpha.Models
 #else
         public string Code { get; set; }
 #endif
+        /// <summary>The most steps allowed (16).</summary>
+        public long? Max { get; set; }
         /// <summary>The primary error message.</summary>
         public override string Message { get => MessageEscaped ?? string.Empty; }
-        /// <summary>Human-readable error message.</summary>
+        /// <summary>Human-readable message.</summary>
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
 #nullable enable
         public string? MessageEscaped { get; set; }
@@ -35,21 +37,21 @@ namespace I6Example.EchoAlpha.Models
         public string MessageEscaped { get; set; }
 #endif
         /// <summary>
-        /// Instantiates a new <see cref="global::I6Example.EchoAlpha.Models.ClientErrorResponseContent"/> and sets the default values.
+        /// Instantiates a new <see cref="global::I6Example.EchoBeta.Models.TooManyStepsResponseContent"/> and sets the default values.
         /// </summary>
-        public ClientErrorResponseContent()
+        public TooManyStepsResponseContent()
         {
             AdditionalData = new Dictionary<string, object>();
         }
         /// <summary>
         /// Creates a new instance of the appropriate class based on discriminator value
         /// </summary>
-        /// <returns>A <see cref="global::I6Example.EchoAlpha.Models.ClientErrorResponseContent"/></returns>
+        /// <returns>A <see cref="global::I6Example.EchoBeta.Models.TooManyStepsResponseContent"/></returns>
         /// <param name="parseNode">The parse node to use to read the discriminator value and create the object</param>
-        public static global::I6Example.EchoAlpha.Models.ClientErrorResponseContent CreateFromDiscriminatorValue(IParseNode parseNode)
+        public static global::I6Example.EchoBeta.Models.TooManyStepsResponseContent CreateFromDiscriminatorValue(IParseNode parseNode)
         {
             if(ReferenceEquals(parseNode, null)) throw new ArgumentNullException(nameof(parseNode));
-            return new global::I6Example.EchoAlpha.Models.ClientErrorResponseContent();
+            return new global::I6Example.EchoBeta.Models.TooManyStepsResponseContent();
         }
         /// <summary>
         /// The deserialization information for the current model
@@ -60,6 +62,7 @@ namespace I6Example.EchoAlpha.Models
             return new Dictionary<string, Action<IParseNode>>
             {
                 { "code", n => { Code = n.GetStringValue(); } },
+                { "max", n => { Max = n.GetLongValue(); } },
                 { "message", n => { MessageEscaped = n.GetStringValue(); } },
             };
         }
@@ -71,6 +74,7 @@ namespace I6Example.EchoAlpha.Models
         {
             if(ReferenceEquals(writer, null)) throw new ArgumentNullException(nameof(writer));
             writer.WriteStringValue("code", Code);
+            writer.WriteLongValue("max", Max);
             writer.WriteStringValue("message", MessageEscaped);
             writer.WriteAdditionalData(AdditionalData);
         }

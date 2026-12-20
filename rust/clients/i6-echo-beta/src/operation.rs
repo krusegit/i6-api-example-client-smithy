@@ -5,3 +5,6 @@ pub mod info;
 
 /// Types for the `Reverse` operation.
 pub mod reverse;
+
+/// Types for the `Transform` operation.
+pub mod transform;

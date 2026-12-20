@@ -22,7 +22,7 @@ impl crate::operation::echo::builders::EchoInputBuilder {
 }
 /// Fluent builder constructing a request to `Echo`.
 ///
-/// Echo a message Returns `message` concatenated `repeat` times (no separator).
+/// Echo a message Returns `message` transformed by `style` (`plain`: unchanged, `shout`: uppercase, `whisper`: lowercase) and then concatenated `repeat` times (no separator). Errors, checked in this order: - `QuotaExceeded` (429, retryable): `message` is exactly `trigger:quota`; `retry_after_ms` is 1000. - `ForbiddenWord` (422): a word of `message` (split on non-alphanumeric characters, compared case-insensitively) is `forbidden`, `secret` or `classified`; `word` is that entry. - `OutputTooLarge` (422): the output would be longer than 100000 characters (`requested_chars` = characters of the styled message times `repeat`).
 #[derive(::std::clone::Clone, ::std::fmt::Debug)]
 pub struct EchoFluentBuilder {
     handle: ::std::sync::Arc<crate::client::Handle>,
@@ -96,32 +96,46 @@ impl EchoFluentBuilder {
         self.config_override = config_override;
         self
     }
-    /// Text to echo, at most 10000 characters.
+    /// Text to echo, at most 10000 characters. Exactly `trigger:quota` fails with `QuotaExceeded`; the words `forbidden`, `secret` and `classified` (any case) fail with `ForbiddenWord`.
     pub fn message(mut self, input: impl ::std::convert::Into<::std::string::String>) -> Self {
         self.inner = self.inner.message(input.into());
         self
     }
-    /// Text to echo, at most 10000 characters.
+    /// Text to echo, at most 10000 characters. Exactly `trigger:quota` fails with `QuotaExceeded`; the words `forbidden`, `secret` and `classified` (any case) fail with `ForbiddenWord`.
     pub fn set_message(mut self, input: ::std::option::Option<::std::string::String>) -> Self {
         self.inner = self.inner.set_message(input);
         self
     }
-    /// Text to echo, at most 10000 characters.
+    /// Text to echo, at most 10000 characters. Exactly `trigger:quota` fails with `QuotaExceeded`; the words `forbidden`, `secret` and `classified` (any case) fail with `ForbiddenWord`.
     pub fn get_message(&self) -> &::std::option::Option<::std::string::String> {
         self.inner.get_message()
     }
-    /// How many times to repeat the message.
+    /// How many times to repeat the message. The output must not exceed 100000 characters (`OutputTooLarge`).
     pub fn repeat(mut self, input: i32) -> Self {
         self.inner = self.inner.repeat(input);
         self
     }
-    /// How many times to repeat the message.
+    /// How many times to repeat the message. The output must not exceed 100000 characters (`OutputTooLarge`).
     pub fn set_repeat(mut self, input: ::std::option::Option<i32>) -> Self {
         self.inner = self.inner.set_repeat(input);
         self
     }
-    /// How many times to repeat the message.
+    /// How many times to repeat the message. The output must not exceed 100000 characters (`OutputTooLarge`).
     pub fn get_repeat(&self) -> &::std::option::Option<i32> {
         self.inner.get_repeat()
+    }
+    /// How the message is transformed before it is repeated.
+    pub fn style(mut self, input: crate::types::EchoStyle) -> Self {
+        self.inner = self.inner.style(input);
+        self
+    }
+    /// How the message is transformed before it is repeated.
+    pub fn set_style(mut self, input: ::std::option::Option<crate::types::EchoStyle>) -> Self {
+        self.inner = self.inner.set_style(input);
+        self
+    }
+    /// How the message is transformed before it is repeated.
+    pub fn get_style(&self) -> &::std::option::Option<crate::types::EchoStyle> {
+        self.inner.get_style()
     }
 }

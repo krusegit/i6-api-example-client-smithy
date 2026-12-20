@@ -13,14 +13,17 @@ from .config import AsyncConfig, AsyncConfigOverrides, Plugin
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from ..models import InfoOutput, ReverseOutput
+    from ..models import InfoOutput, ReverseOutput, TransformOutput
 
 
 logger = logging.getLogger(__name__)
 
 
 class AsyncEchoBeta(AsyncHttpClient[AsyncConfig]):
-    """Proof-of-concept upstream API: reverses text and echoes tags."""
+    """
+    Proof-of-concept upstream API: reverses text and echoes tags, and
+    applies transformation pipelines.
+    """
 
     def __init__(
         self,
@@ -110,6 +113,65 @@ class AsyncEchoBeta(AsyncHttpClient[AsyncConfig]):
         return await self._invoke(
             self._select_input(_models.REVERSE, args, kwargs),
             _models.REVERSE,
+            [],
+            plugins,
+        )
+
+    @_overload
+    async def transform(
+        self,
+        request: _models.TransformInput | _models.TransformInputDict,
+        /,
+        *,
+        plugins: list[Plugin] | None = None,
+    ) -> TransformOutput: ...
+
+    @_overload
+    async def transform(
+        self,
+        /,
+        *,
+        plugins: list[Plugin] | None = None,
+        **kwargs: _Unpack[_models.TransformInputDict],
+    ) -> TransformOutput:
+        """
+        Apply a pipeline of text transformations
+
+        Applies `steps` to `text` in order and returns the result, every step's
+        output and statistics (`chars_in`, `chars_out`, `steps`). A step is an
+        object with exactly one key: `reverse` (by Unicode scalar value), `case`
+        (`upper`, `lower`, or `title`: first character of each
+        whitespace-separated word uppercased, the rest lowercased), `replace`
+        (every occurrence of `from` by `to`) or `truncate` (keep the first
+        `max_chars` characters).
+
+        Errors:
+
+        - `TooManySteps` (400): more than 16 steps (more than 64 are a
+          `ValidationError`).
+        - `EmptyPattern` (422): a `replace` step has an empty `from`;
+          `step_index` names it.
+        - `ResultTooLarge` (422): a step's result is longer than 10000
+          characters; `step_index` names it. Steps run in order, so the first
+          failing step decides; `TooManySteps` is checked first.
+
+        Args:
+            plugins:
+                A list of callables that modify the configuration dynamically.
+                Changes made by these plugins only apply for the duration of the
+                operation execution and will not affect any other operation
+                invocations.
+
+        Returns:
+            An instance of `TransformOutput`.
+        """
+
+    async def transform(
+        self, /, *args: object, plugins: list[Plugin] | None = None, **kwargs: object
+    ) -> TransformOutput:
+        return await self._invoke(
+            self._select_input(_models.TRANSFORM, args, kwargs),
+            _models.TRANSFORM,
             [],
             plugins,
         )

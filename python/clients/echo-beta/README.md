@@ -6,4 +6,5 @@ Python client for echo-beta
 
 ### Documentation
 
-Proof-of-concept upstream API: reverses text and echoes tags.
+Proof-of-concept upstream API: reverses text and echoes tags, and
+applies transformation pipelines.

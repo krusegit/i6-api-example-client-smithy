@@ -3,24 +3,30 @@
 #[non_exhaustive]
 #[derive(::std::fmt::Debug)]
 pub enum Error {
-    /// 502: the proxy could not reach the API or got an invalid response.
+    /// The proxy could not reach the API or got an invalid response from it.
     BadGateway(crate::types::error::BadGateway),
-    /// 400: the request is invalid (malformed JSON, wrong types, violated constraints, bad target).
+    /// The request is malformed: the body is not valid JSON, or the target is invalid.
     BadRequest(crate::types::error::BadRequest),
-    /// Any other 4xx status chosen by the API (e.g. 409); the response's status is the actual one.
-    ClientError(crate::types::error::ClientError),
-    /// 504: the API did not answer in time.
+    /// The message contains a forbidden word (`forbidden`, `secret` or `classified`, compared case-insensitively on words split at non-alphanumeric characters).
+    ForbiddenWord(crate::types::error::ForbiddenWord),
+    /// The API did not answer in time.
     GatewayTimeout(crate::types::error::GatewayTimeout),
-    /// 500: unexpected failure in the API.
+    /// Unexpected failure in the API.
     InternalError(crate::types::error::InternalError),
-    /// 404: the addressed resource or operation does not exist.
+    /// The addressed API, route or operation does not exist.
     NotFound(crate::types::error::NotFound),
-    /// Any other 5xx status chosen by the API; the response's status is the actual one.
-    ServerError(crate::types::error::ServerError),
-    /// 503: no healthy instance of the API, or the proxy is overloaded.
+    /// The output would be longer than 100000 characters.
+    OutputTooLarge(crate::types::error::OutputTooLarge),
+    /// The request body exceeds the size limit.
+    PayloadTooLarge(crate::types::error::PayloadTooLarge),
+    /// The echo quota is exhausted: sent when the message is exactly `trigger:quota` (a deterministic demo trigger). Retry after `retry_after_ms`.
+    QuotaExceeded(crate::types::error::QuotaExceeded),
+    /// No healthy instance of the API, or the proxy is overloaded; retry later.
     ServiceUnavailable(crate::types::error::ServiceUnavailable),
-    /// 415: the request body is not `application/json`.
+    /// The request body is not `application/json`.
     UnsupportedMediaType(crate::types::error::UnsupportedMediaType),
+    /// The request body is valid JSON but violates the operation's types or constraints: a wrong type, a missing or unknown field, an unknown enum value or union variant, or a violated field rule.
+    ValidationError(crate::types::error::ValidationError),
     /// An unexpected error occurred (e.g., invalid JSON returned by the service or an unknown error code).
     #[deprecated(note = "Matching `Unhandled` directly is not forwards compatible. Instead, match using a \
     variable wildcard pattern and check `.code()`:
@@ -35,13 +41,16 @@ impl ::std::fmt::Display for Error {
         match self {
             Error::BadGateway(inner) => inner.fmt(f),
             Error::BadRequest(inner) => inner.fmt(f),
-            Error::ClientError(inner) => inner.fmt(f),
+            Error::ForbiddenWord(inner) => inner.fmt(f),
             Error::GatewayTimeout(inner) => inner.fmt(f),
             Error::InternalError(inner) => inner.fmt(f),
             Error::NotFound(inner) => inner.fmt(f),
-            Error::ServerError(inner) => inner.fmt(f),
+            Error::OutputTooLarge(inner) => inner.fmt(f),
+            Error::PayloadTooLarge(inner) => inner.fmt(f),
+            Error::QuotaExceeded(inner) => inner.fmt(f),
             Error::ServiceUnavailable(inner) => inner.fmt(f),
             Error::UnsupportedMediaType(inner) => inner.fmt(f),
+            Error::ValidationError(inner) => inner.fmt(f),
             Error::Unhandled(_) => {
                 if let ::std::option::Option::Some(code) = ::aws_smithy_types::error::metadata::ProvideErrorMetadata::code(self) {
                     write!(f, "unhandled error ({code})")
@@ -65,13 +74,16 @@ impl ::aws_smithy_types::error::metadata::ProvideErrorMetadata for Error {
         match self {
             Self::BadGateway(inner) => inner.meta(),
             Self::BadRequest(inner) => inner.meta(),
-            Self::ClientError(inner) => inner.meta(),
+            Self::ForbiddenWord(inner) => inner.meta(),
             Self::GatewayTimeout(inner) => inner.meta(),
             Self::InternalError(inner) => inner.meta(),
             Self::NotFound(inner) => inner.meta(),
-            Self::ServerError(inner) => inner.meta(),
+            Self::OutputTooLarge(inner) => inner.meta(),
+            Self::PayloadTooLarge(inner) => inner.meta(),
+            Self::QuotaExceeded(inner) => inner.meta(),
             Self::ServiceUnavailable(inner) => inner.meta(),
             Self::UnsupportedMediaType(inner) => inner.meta(),
+            Self::ValidationError(inner) => inner.meta(),
             Self::Unhandled(inner) => &inner.meta,
         }
     }
@@ -93,15 +105,18 @@ where
 impl From<crate::operation::echo::EchoError> for Error {
     fn from(err: crate::operation::echo::EchoError) -> Self {
         match err {
+            crate::operation::echo::EchoError::ValidationError(inner) => Error::ValidationError(inner),
             crate::operation::echo::EchoError::BadRequest(inner) => Error::BadRequest(inner),
             crate::operation::echo::EchoError::NotFound(inner) => Error::NotFound(inner),
+            crate::operation::echo::EchoError::PayloadTooLarge(inner) => Error::PayloadTooLarge(inner),
             crate::operation::echo::EchoError::UnsupportedMediaType(inner) => Error::UnsupportedMediaType(inner),
-            crate::operation::echo::EchoError::ClientError(inner) => Error::ClientError(inner),
             crate::operation::echo::EchoError::InternalError(inner) => Error::InternalError(inner),
             crate::operation::echo::EchoError::BadGateway(inner) => Error::BadGateway(inner),
             crate::operation::echo::EchoError::ServiceUnavailable(inner) => Error::ServiceUnavailable(inner),
             crate::operation::echo::EchoError::GatewayTimeout(inner) => Error::GatewayTimeout(inner),
-            crate::operation::echo::EchoError::ServerError(inner) => Error::ServerError(inner),
+            crate::operation::echo::EchoError::ForbiddenWord(inner) => Error::ForbiddenWord(inner),
+            crate::operation::echo::EchoError::OutputTooLarge(inner) => Error::OutputTooLarge(inner),
+            crate::operation::echo::EchoError::QuotaExceeded(inner) => Error::QuotaExceeded(inner),
             crate::operation::echo::EchoError::Unhandled(inner) => Error::Unhandled(inner),
         }
     }
@@ -123,14 +138,11 @@ where
 impl From<crate::operation::info::InfoError> for Error {
     fn from(err: crate::operation::info::InfoError) -> Self {
         match err {
-            crate::operation::info::InfoError::BadRequest(inner) => Error::BadRequest(inner),
             crate::operation::info::InfoError::NotFound(inner) => Error::NotFound(inner),
-            crate::operation::info::InfoError::ClientError(inner) => Error::ClientError(inner),
             crate::operation::info::InfoError::InternalError(inner) => Error::InternalError(inner),
             crate::operation::info::InfoError::BadGateway(inner) => Error::BadGateway(inner),
             crate::operation::info::InfoError::ServiceUnavailable(inner) => Error::ServiceUnavailable(inner),
             crate::operation::info::InfoError::GatewayTimeout(inner) => Error::GatewayTimeout(inner),
-            crate::operation::info::InfoError::ServerError(inner) => Error::ServerError(inner),
             crate::operation::info::InfoError::Unhandled(inner) => Error::Unhandled(inner),
         }
     }
@@ -140,13 +152,16 @@ impl ::std::error::Error for Error {
         match self {
             Error::BadGateway(inner) => inner.source(),
             Error::BadRequest(inner) => inner.source(),
-            Error::ClientError(inner) => inner.source(),
+            Error::ForbiddenWord(inner) => inner.source(),
             Error::GatewayTimeout(inner) => inner.source(),
             Error::InternalError(inner) => inner.source(),
             Error::NotFound(inner) => inner.source(),
-            Error::ServerError(inner) => inner.source(),
+            Error::OutputTooLarge(inner) => inner.source(),
+            Error::PayloadTooLarge(inner) => inner.source(),
+            Error::QuotaExceeded(inner) => inner.source(),
             Error::ServiceUnavailable(inner) => inner.source(),
             Error::UnsupportedMediaType(inner) => inner.source(),
+            Error::ValidationError(inner) => inner.source(),
             Error::Unhandled(inner) => ::std::option::Option::Some(&*inner.source),
         }
     }

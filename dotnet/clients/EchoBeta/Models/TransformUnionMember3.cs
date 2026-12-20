@@ -2,54 +2,42 @@
 #pragma warning disable CS0618
 using Microsoft.Kiota.Abstractions.Extensions;
 using Microsoft.Kiota.Abstractions.Serialization;
-using Microsoft.Kiota.Abstractions;
 using System.Collections.Generic;
 using System.IO;
 using System;
-namespace I6Example.EchoAlpha.Models
+namespace I6Example.EchoBeta.Models
 {
-    /// <summary>
-    /// Any other 5xx status chosen by the API; the response&apos;s status is the actual one.
-    /// </summary>
     [global::System.CodeDom.Compiler.GeneratedCode("Kiota", "1.0.0")]
-    public partial class ServerErrorResponseContent : ApiException, IAdditionalDataHolder, IParsable
+    #pragma warning disable CS1591
+    public partial class TransformUnionMember3 : IAdditionalDataHolder, IParsable
+    #pragma warning restore CS1591
     {
         /// <summary>Stores additional data not described in the OpenAPI description found when deserializing. Can be used for serialization as well.</summary>
         public IDictionary<string, object> AdditionalData { get; set; }
-        /// <summary>Machine-readable snake_case error code, e.g. `bad_request`.</summary>
+        /// <summary>Replace every (non-overlapping, left to right) occurrence of `from` by `to`.</summary>
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
 #nullable enable
-        public string? Code { get; set; }
+        public global::I6Example.EchoBeta.Models.Replace? Replace { get; set; }
 #nullable restore
 #else
-        public string Code { get; set; }
-#endif
-        /// <summary>The primary error message.</summary>
-        public override string Message { get => MessageEscaped ?? string.Empty; }
-        /// <summary>Human-readable error message.</summary>
-#if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
-#nullable enable
-        public string? MessageEscaped { get; set; }
-#nullable restore
-#else
-        public string MessageEscaped { get; set; }
+        public global::I6Example.EchoBeta.Models.Replace Replace { get; set; }
 #endif
         /// <summary>
-        /// Instantiates a new <see cref="global::I6Example.EchoAlpha.Models.ServerErrorResponseContent"/> and sets the default values.
+        /// Instantiates a new <see cref="global::I6Example.EchoBeta.Models.TransformUnionMember3"/> and sets the default values.
         /// </summary>
-        public ServerErrorResponseContent()
+        public TransformUnionMember3()
         {
             AdditionalData = new Dictionary<string, object>();
         }
         /// <summary>
         /// Creates a new instance of the appropriate class based on discriminator value
         /// </summary>
-        /// <returns>A <see cref="global::I6Example.EchoAlpha.Models.ServerErrorResponseContent"/></returns>
+        /// <returns>A <see cref="global::I6Example.EchoBeta.Models.TransformUnionMember3"/></returns>
         /// <param name="parseNode">The parse node to use to read the discriminator value and create the object</param>
-        public static global::I6Example.EchoAlpha.Models.ServerErrorResponseContent CreateFromDiscriminatorValue(IParseNode parseNode)
+        public static global::I6Example.EchoBeta.Models.TransformUnionMember3 CreateFromDiscriminatorValue(IParseNode parseNode)
         {
             if(ReferenceEquals(parseNode, null)) throw new ArgumentNullException(nameof(parseNode));
-            return new global::I6Example.EchoAlpha.Models.ServerErrorResponseContent();
+            return new global::I6Example.EchoBeta.Models.TransformUnionMember3();
         }
         /// <summary>
         /// The deserialization information for the current model
@@ -59,8 +47,7 @@ namespace I6Example.EchoAlpha.Models
         {
             return new Dictionary<string, Action<IParseNode>>
             {
-                { "code", n => { Code = n.GetStringValue(); } },
-                { "message", n => { MessageEscaped = n.GetStringValue(); } },
+                { "replace", n => { Replace = n.GetObjectValue<global::I6Example.EchoBeta.Models.Replace>(global::I6Example.EchoBeta.Models.Replace.CreateFromDiscriminatorValue); } },
             };
         }
         /// <summary>
@@ -70,8 +57,7 @@ namespace I6Example.EchoAlpha.Models
         public virtual void Serialize(ISerializationWriter writer)
         {
             if(ReferenceEquals(writer, null)) throw new ArgumentNullException(nameof(writer));
-            writer.WriteStringValue("code", Code);
-            writer.WriteStringValue("message", MessageEscaped);
+            writer.WriteObjectValue<global::I6Example.EchoBeta.Models.Replace>("replace", Replace);
             writer.WriteAdditionalData(AdditionalData);
         }
     }

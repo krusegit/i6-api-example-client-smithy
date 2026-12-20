@@ -9,14 +9,14 @@ using System;
 namespace I6Example.EchoAlpha.Models
 {
     /// <summary>
-    /// 502: the proxy could not reach the API or got an invalid response.
+    /// The proxy could not reach the API or got an invalid response from it.
     /// </summary>
     [global::System.CodeDom.Compiler.GeneratedCode("Kiota", "1.0.0")]
     public partial class BadGatewayResponseContent : ApiException, IAdditionalDataHolder, IParsable
     {
         /// <summary>Stores additional data not described in the OpenAPI description found when deserializing. Can be used for serialization as well.</summary>
         public IDictionary<string, object> AdditionalData { get; set; }
-        /// <summary>Machine-readable snake_case error code, e.g. `bad_request`.</summary>
+        /// <summary>The code property</summary>
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
 #nullable enable
         public string? Code { get; set; }
@@ -26,7 +26,7 @@ namespace I6Example.EchoAlpha.Models
 #endif
         /// <summary>The primary error message.</summary>
         public override string Message { get => MessageEscaped ?? string.Empty; }
-        /// <summary>Human-readable error message.</summary>
+        /// <summary>Human-readable message.</summary>
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
 #nullable enable
         public string? MessageEscaped { get; set; }

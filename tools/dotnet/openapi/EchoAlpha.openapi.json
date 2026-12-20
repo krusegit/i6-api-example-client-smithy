@@ -8,7 +8,7 @@
     "paths": {
         "/echo-alpha/echo": {
             "post": {
-                "description": "Echo a message\n\nReturns `message` concatenated `repeat` times (no separator).",
+                "description": "Echo a message\n\nReturns `message` transformed by `style` (`plain`: unchanged, `shout`: uppercase, `whisper`: lowercase) and then concatenated `repeat` times (no separator).\n\nErrors, checked in this order:\n- `QuotaExceeded` (429, retryable): `message` is exactly `trigger:quota`; `retry_after_ms` is 1000.\n- `ForbiddenWord` (422): a word of `message` (split on non-alphanumeric characters, compared case-insensitively) is `forbidden`, `secret` or `classified`; `word` is that entry.\n- `OutputTooLarge` (422): the output would be longer than 100000 characters (`requested_chars` = characters of the styled message times `repeat`).",
                 "operationId": "Echo",
                 "requestBody": {
                     "content": {
@@ -32,11 +32,11 @@
                         }
                     },
                     "400": {
-                        "description": "ClientError 400 response",
+                        "description": "BadRequest 400 response",
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/ClientErrorResponseContent"
+                                    "$ref": "#/components/schemas/BadRequestResponseContent"
                                 }
                             }
                         }
@@ -51,6 +51,16 @@
                             }
                         }
                     },
+                    "413": {
+                        "description": "PayloadTooLarge 413 response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PayloadTooLargeResponseContent"
+                                }
+                            }
+                        }
+                    },
                     "415": {
                         "description": "UnsupportedMediaType 415 response",
                         "content": {
@@ -61,12 +71,32 @@
                             }
                         }
                     },
-                    "500": {
-                        "description": "ServerError 500 response",
+                    "422": {
+                        "description": "OutputTooLarge 422 response",
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/ServerErrorResponseContent"
+                                    "$ref": "#/components/schemas/OutputTooLargeResponseContent"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "QuotaExceeded 429 response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/QuotaExceededResponseContent"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "InternalError 500 response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/InternalErrorResponseContent"
                                 }
                             }
                         }
@@ -119,16 +149,6 @@
                             }
                         }
                     },
-                    "400": {
-                        "description": "ClientError 400 response",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ClientErrorResponseContent"
-                                }
-                            }
-                        }
-                    },
                     "404": {
                         "description": "NotFound 404 response",
                         "content": {
@@ -140,11 +160,11 @@
                         }
                     },
                     "500": {
-                        "description": "ServerError 500 response",
+                        "description": "InternalError 500 response",
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/ServerErrorResponseContent"
+                                    "$ref": "#/components/schemas/InternalErrorResponseContent"
                                 }
                             }
                         }
@@ -187,15 +207,14 @@
         "schemas": {
             "BadGatewayResponseContent": {
                 "type": "object",
-                "description": "502: the proxy could not reach the API or got an invalid response.",
+                "description": "The proxy could not reach the API or got an invalid response from it.",
                 "properties": {
                     "code": {
-                        "type": "string",
-                        "description": "Machine-readable snake_case error code, e.g. `bad_request`."
+                        "type": "string"
                     },
                     "message": {
                         "type": "string",
-                        "description": "Human-readable error message."
+                        "description": "Human-readable message."
                     }
                 },
                 "required": [
@@ -203,17 +222,16 @@
                     "message"
                 ]
             },
-            "ClientErrorResponseContent": {
+            "BadRequestResponseContent": {
                 "type": "object",
-                "description": "Any other 4xx status chosen by the API (e.g. 409); the response's status is the actual one.",
+                "description": "The request is malformed: the body is not valid JSON, or the target is invalid.",
                 "properties": {
                     "code": {
-                        "type": "string",
-                        "description": "Machine-readable snake_case error code, e.g. `bad_request`."
+                        "type": "string"
                     },
                     "message": {
                         "type": "string",
-                        "description": "Human-readable error message."
+                        "description": "Human-readable message."
                     }
                 },
                 "required": [
@@ -228,15 +246,25 @@
                     "message": {
                         "type": "string",
                         "maxLength": 10000,
-                        "description": "Text to echo, at most 10000 characters."
+                        "description": "Text to echo, at most 10000 characters. Exactly `trigger:quota` fails with\n`QuotaExceeded`; the words `forbidden`, `secret` and `classified` (any\ncase) fail with `ForbiddenWord`."
                     },
                     "repeat": {
                         "type": "integer",
                         "default": 1,
                         "maximum": 100,
                         "minimum": 1,
-                        "description": "How many times to repeat the message.",
+                        "description": "How many times to repeat the message. The output must not exceed 100000\ncharacters (`OutputTooLarge`).",
                         "format": "int32"
+                    },
+                    "style": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/EchoStyle"
+                            },
+                            {
+                                "default": "plain"
+                            }
+                        ]
                     }
                 },
                 "required": [
@@ -249,7 +277,7 @@
                 "properties": {
                     "message": {
                         "type": "string",
-                        "description": "The message repeated `repeated` times."
+                        "description": "The styled message repeated `repeated` times."
                     },
                     "repeated": {
                         "type": "integer",
@@ -257,6 +285,9 @@
                         "minimum": 0,
                         "description": "Number of repetitions applied.",
                         "format": "int64"
+                    },
+                    "style": {
+                        "$ref": "#/components/schemas/EchoStyle"
                     },
                     "served_by": {
                         "type": "string",
@@ -271,20 +302,29 @@
                     "instance",
                     "message",
                     "repeated",
-                    "served_by"
+                    "served_by",
+                    "style"
+                ]
+            },
+            "EchoStyle": {
+                "type": "string",
+                "description": "How the message is transformed before it is repeated.",
+                "enum": [
+                    "plain",
+                    "shout",
+                    "whisper"
                 ]
             },
             "GatewayTimeoutResponseContent": {
                 "type": "object",
-                "description": "504: the API did not answer in time.",
+                "description": "The API did not answer in time.",
                 "properties": {
                     "code": {
-                        "type": "string",
-                        "description": "Machine-readable snake_case error code, e.g. `bad_request`."
+                        "type": "string"
                     },
                     "message": {
                         "type": "string",
-                        "description": "Human-readable error message."
+                        "description": "Human-readable message."
                     }
                 },
                 "required": [
@@ -322,17 +362,16 @@
                     "version"
                 ]
             },
-            "NotFoundResponseContent": {
+            "InternalErrorResponseContent": {
                 "type": "object",
-                "description": "404: the addressed resource or operation does not exist.",
+                "description": "Unexpected failure in the API.",
                 "properties": {
                     "code": {
-                        "type": "string",
-                        "description": "Machine-readable snake_case error code, e.g. `bad_request`."
+                        "type": "string"
                     },
                     "message": {
                         "type": "string",
-                        "description": "Human-readable error message."
+                        "description": "Human-readable message."
                     }
                 },
                 "required": [
@@ -340,35 +379,105 @@
                     "message"
                 ]
             },
-            "ServerErrorResponseContent": {
+            "NotFoundResponseContent": {
                 "type": "object",
-                "description": "Any other 5xx status chosen by the API; the response's status is the actual one.",
+                "description": "The addressed API, route or operation does not exist.",
                 "properties": {
                     "code": {
-                        "type": "string",
-                        "description": "Machine-readable snake_case error code, e.g. `bad_request`."
+                        "type": "string"
                     },
                     "message": {
                         "type": "string",
-                        "description": "Human-readable error message."
+                        "description": "Human-readable message."
                     }
                 },
                 "required": [
                     "code",
                     "message"
+                ]
+            },
+            "OutputTooLargeResponseContent": {
+                "type": "object",
+                "description": "The output would be longer than 100000 characters.",
+                "properties": {
+                    "code": {
+                        "type": "string"
+                    },
+                    "message": {
+                        "type": "string",
+                        "description": "Human-readable message."
+                    },
+                    "max_chars": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "description": "The output limit in characters (100000).",
+                        "format": "int64"
+                    },
+                    "requested_chars": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "description": "Characters the output would have: styled message characters times `repeat`.",
+                        "format": "int64"
+                    }
+                },
+                "required": [
+                    "code",
+                    "max_chars",
+                    "message",
+                    "requested_chars"
+                ]
+            },
+            "PayloadTooLargeResponseContent": {
+                "type": "object",
+                "description": "The request body exceeds the size limit.",
+                "properties": {
+                    "code": {
+                        "type": "string"
+                    },
+                    "message": {
+                        "type": "string",
+                        "description": "Human-readable message."
+                    }
+                },
+                "required": [
+                    "code",
+                    "message"
+                ]
+            },
+            "QuotaExceededResponseContent": {
+                "type": "object",
+                "description": "The echo quota is exhausted: sent when the message is exactly\n`trigger:quota` (a deterministic demo trigger). Retry after `retry_after_ms`.",
+                "properties": {
+                    "code": {
+                        "type": "string"
+                    },
+                    "message": {
+                        "type": "string",
+                        "description": "Human-readable message."
+                    },
+                    "retry_after_ms": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "description": "Milliseconds to wait before retrying (1000).",
+                        "format": "int64"
+                    }
+                },
+                "required": [
+                    "code",
+                    "message",
+                    "retry_after_ms"
                 ]
             },
             "ServiceUnavailableResponseContent": {
                 "type": "object",
-                "description": "503: no healthy instance of the API, or the proxy is overloaded.",
+                "description": "No healthy instance of the API, or the proxy is overloaded; retry later.",
                 "properties": {
                     "code": {
-                        "type": "string",
-                        "description": "Machine-readable snake_case error code, e.g. `bad_request`."
+                        "type": "string"
                     },
                     "message": {
                         "type": "string",
-                        "description": "Human-readable error message."
+                        "description": "Human-readable message."
                     }
                 },
                 "required": [
@@ -378,15 +487,14 @@
             },
             "UnsupportedMediaTypeResponseContent": {
                 "type": "object",
-                "description": "415: the request body is not `application/json`.",
+                "description": "The request body is not `application/json`.",
                 "properties": {
                     "code": {
-                        "type": "string",
-                        "description": "Machine-readable snake_case error code, e.g. `bad_request`."
+                        "type": "string"
                     },
                     "message": {
                         "type": "string",
-                        "description": "Human-readable error message."
+                        "description": "Human-readable message."
                     }
                 },
                 "required": [

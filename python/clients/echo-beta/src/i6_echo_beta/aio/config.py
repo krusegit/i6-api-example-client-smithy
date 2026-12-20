@@ -28,11 +28,19 @@ from .._private.schemas import ECHO_BETA
 
 if TYPE_CHECKING:
     from smithy_core.interceptors import Interceptor
-    from ..models import InfoInput, InfoOutput, ReverseInput, ReverseOutput
+    from ..models import (
+        InfoInput,
+        InfoOutput,
+        ReverseInput,
+        ReverseOutput,
+        TransformInput,
+        TransformOutput,
+    )
 
     _ServiceInterceptor = Union[
         Interceptor[InfoInput, InfoOutput, Any, Any],
         Interceptor[ReverseInput, ReverseOutput, Any, Any],
+        Interceptor[TransformInput, TransformOutput, Any, Any],
     ]
 else:
     _ServiceInterceptor = Any

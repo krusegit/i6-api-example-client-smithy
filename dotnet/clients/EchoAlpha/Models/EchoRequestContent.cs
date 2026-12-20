@@ -15,7 +15,7 @@ namespace I6Example.EchoAlpha.Models
     {
         /// <summary>Stores additional data not described in the OpenAPI description found when deserializing. Can be used for serialization as well.</summary>
         public IDictionary<string, object> AdditionalData { get; set; }
-        /// <summary>Text to echo, at most 10000 characters.</summary>
+        /// <summary>Text to echo, at most 10000 characters. Exactly `trigger:quota` fails with`QuotaExceeded`; the words `forbidden`, `secret` and `classified` (anycase) fail with `ForbiddenWord`.</summary>
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
 #nullable enable
         public string? Message { get; set; }
@@ -23,8 +23,10 @@ namespace I6Example.EchoAlpha.Models
 #else
         public string Message { get; set; }
 #endif
-        /// <summary>How many times to repeat the message.</summary>
+        /// <summary>How many times to repeat the message. The output must not exceed 100000characters (`OutputTooLarge`).</summary>
         public int? Repeat { get; set; }
+        /// <summary>The style property</summary>
+        public global::I6Example.EchoAlpha.Models.EchoStyle? Style { get; set; }
         /// <summary>
         /// Instantiates a new <see cref="global::I6Example.EchoAlpha.Models.EchoRequestContent"/> and sets the default values.
         /// </summary>
@@ -53,6 +55,7 @@ namespace I6Example.EchoAlpha.Models
             {
                 { "message", n => { Message = n.GetStringValue(); } },
                 { "repeat", n => { Repeat = n.GetIntValue(); } },
+                { "style", n => { Style = n.GetEnumValue<global::I6Example.EchoAlpha.Models.EchoStyle>(); } },
             };
         }
         /// <summary>
@@ -64,6 +67,7 @@ namespace I6Example.EchoAlpha.Models
             if(ReferenceEquals(writer, null)) throw new ArgumentNullException(nameof(writer));
             writer.WriteStringValue("message", Message);
             writer.WriteIntValue("repeat", Repeat);
+            writer.WriteEnumValue<global::I6Example.EchoAlpha.Models.EchoStyle>("style", Style);
             writer.WriteAdditionalData(AdditionalData);
         }
     }

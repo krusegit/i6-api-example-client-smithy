@@ -21,7 +21,7 @@ from i6_echo_alpha.models import (
 _: Any = ...
 
 EchoInput()
-EchoOutput(message=_, repeated=_, served_by=_, instance=_)
+EchoOutput(message=_, repeated=_, style=_, served_by=_, instance=_)
 InfoInput()
 InfoOutput(name=_, version=_, instance=_, uptime_ms=_)
 _params_0: EchoInputDict = {"message": _}

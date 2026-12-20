@@ -119,18 +119,6 @@ pub(crate) mod error_registry {
                             ).with_serializable::<crate::types::error::BadRequest>(),
                 )
 .insert(
-                    crate::types::error::ClientError::SCHEMA.shape_id().clone(),
-                    ::aws_smithy_schema::registry::RegistryEntry::new_error(
-                                crate::types::error::ClientError::SCHEMA,
-                                |d: &mut dyn ::aws_smithy_schema::serde::ShapeDeserializer| -> ::std::result::Result<::aws_smithy_types::type_erasure::TypeErasedBox, ::aws_smithy_schema::serde::SerdeError> {
-                            ::std::result::Result::Ok(::aws_smithy_types::type_erasure::TypeErasedBox::new(crate::types::error::ClientError::deserialize(d)?))
-                        },
-                                |d: &mut dyn ::aws_smithy_schema::serde::ShapeDeserializer| -> ::std::result::Result<::std::boxed::Box<dyn ::std::error::Error + ::std::marker::Send + ::std::marker::Sync>, ::aws_smithy_schema::serde::SerdeError> {
-                                    ::std::result::Result::Ok(::std::boxed::Box::new(crate::types::error::ClientError::deserialize(d)?))
-                                },
-                            ).with_serializable::<crate::types::error::ClientError>(),
-                )
-.insert(
                     crate::types::error::GatewayTimeout::SCHEMA.shape_id().clone(),
                     ::aws_smithy_schema::registry::RegistryEntry::new_error(
                                 crate::types::error::GatewayTimeout::SCHEMA,
@@ -167,16 +155,16 @@ pub(crate) mod error_registry {
                             ).with_serializable::<crate::types::error::NotFound>(),
                 )
 .insert(
-                    crate::types::error::ServerError::SCHEMA.shape_id().clone(),
+                    crate::types::error::PayloadTooLarge::SCHEMA.shape_id().clone(),
                     ::aws_smithy_schema::registry::RegistryEntry::new_error(
-                                crate::types::error::ServerError::SCHEMA,
+                                crate::types::error::PayloadTooLarge::SCHEMA,
                                 |d: &mut dyn ::aws_smithy_schema::serde::ShapeDeserializer| -> ::std::result::Result<::aws_smithy_types::type_erasure::TypeErasedBox, ::aws_smithy_schema::serde::SerdeError> {
-                            ::std::result::Result::Ok(::aws_smithy_types::type_erasure::TypeErasedBox::new(crate::types::error::ServerError::deserialize(d)?))
+                            ::std::result::Result::Ok(::aws_smithy_types::type_erasure::TypeErasedBox::new(crate::types::error::PayloadTooLarge::deserialize(d)?))
                         },
                                 |d: &mut dyn ::aws_smithy_schema::serde::ShapeDeserializer| -> ::std::result::Result<::std::boxed::Box<dyn ::std::error::Error + ::std::marker::Send + ::std::marker::Sync>, ::aws_smithy_schema::serde::SerdeError> {
-                                    ::std::result::Result::Ok(::std::boxed::Box::new(crate::types::error::ServerError::deserialize(d)?))
+                                    ::std::result::Result::Ok(::std::boxed::Box::new(crate::types::error::PayloadTooLarge::deserialize(d)?))
                                 },
-                            ).with_serializable::<crate::types::error::ServerError>(),
+                            ).with_serializable::<crate::types::error::PayloadTooLarge>(),
                 )
 .insert(
                     crate::types::error::ServiceUnavailable::SCHEMA.shape_id().clone(),
@@ -201,6 +189,18 @@ pub(crate) mod error_registry {
                                     ::std::result::Result::Ok(::std::boxed::Box::new(crate::types::error::UnsupportedMediaType::deserialize(d)?))
                                 },
                             ).with_serializable::<crate::types::error::UnsupportedMediaType>(),
+                )
+.insert(
+                    crate::types::error::ValidationError::SCHEMA.shape_id().clone(),
+                    ::aws_smithy_schema::registry::RegistryEntry::new_error(
+                                crate::types::error::ValidationError::SCHEMA,
+                                |d: &mut dyn ::aws_smithy_schema::serde::ShapeDeserializer| -> ::std::result::Result<::aws_smithy_types::type_erasure::TypeErasedBox, ::aws_smithy_schema::serde::SerdeError> {
+                            ::std::result::Result::Ok(::aws_smithy_types::type_erasure::TypeErasedBox::new(crate::types::error::ValidationError::deserialize(d)?))
+                        },
+                                |d: &mut dyn ::aws_smithy_schema::serde::ShapeDeserializer| -> ::std::result::Result<::std::boxed::Box<dyn ::std::error::Error + ::std::marker::Send + ::std::marker::Sync>, ::aws_smithy_schema::serde::SerdeError> {
+                                    ::std::result::Result::Ok(::std::boxed::Box::new(crate::types::error::ValidationError::deserialize(d)?))
+                                },
+                            ).with_serializable::<crate::types::error::ValidationError>(),
                 )
                             .build()
     });
@@ -352,6 +352,25 @@ impl ::aws_smithy_runtime_api::client::ser_de::DeserializeResponse for ReverseRe
             };
             let _error_message = generic.message().map(|msg| msg.to_owned());
             let err = match error_code {
+                "ValidationError" => crate::operation::reverse::ReverseError::ValidationError({
+                    let mut deser = protocol.deserialize_error_response(response, _cfg).map_err(|e| {
+                        ::aws_smithy_runtime_api::client::orchestrator::OrchestratorError::other(::aws_smithy_runtime_api::box_error::BoxError::from(
+                            e,
+                        ))
+                    })?;
+                    let mut tmp = <crate::types::error::builders::ValidationErrorBuilder>::default();
+                    tmp.deserialize_members(&mut *deser).map_err(|e| {
+                        ::aws_smithy_runtime_api::client::orchestrator::OrchestratorError::other(::aws_smithy_runtime_api::box_error::BoxError::from(
+                            e,
+                        ))
+                    })?;
+                    let tmp = tmp.meta(generic);
+                    crate::serde_util::validation_error_correct_errors(tmp).build().map_err(|e| {
+                        ::aws_smithy_runtime_api::client::orchestrator::OrchestratorError::other(::aws_smithy_runtime_api::box_error::BoxError::from(
+                            e,
+                        ))
+                    })?
+                }),
                 "BadRequest" => crate::operation::reverse::ReverseError::BadRequest({
                     let mut deser = protocol.deserialize_error_response(response, _cfg).map_err(|e| {
                         ::aws_smithy_runtime_api::client::orchestrator::OrchestratorError::other(::aws_smithy_runtime_api::box_error::BoxError::from(
@@ -390,6 +409,25 @@ impl ::aws_smithy_runtime_api::client::ser_de::DeserializeResponse for ReverseRe
                         ))
                     })?
                 }),
+                "PayloadTooLarge" => crate::operation::reverse::ReverseError::PayloadTooLarge({
+                    let mut deser = protocol.deserialize_error_response(response, _cfg).map_err(|e| {
+                        ::aws_smithy_runtime_api::client::orchestrator::OrchestratorError::other(::aws_smithy_runtime_api::box_error::BoxError::from(
+                            e,
+                        ))
+                    })?;
+                    let mut tmp = <crate::types::error::builders::PayloadTooLargeBuilder>::default();
+                    tmp.deserialize_members(&mut *deser).map_err(|e| {
+                        ::aws_smithy_runtime_api::client::orchestrator::OrchestratorError::other(::aws_smithy_runtime_api::box_error::BoxError::from(
+                            e,
+                        ))
+                    })?;
+                    let tmp = tmp.meta(generic);
+                    crate::serde_util::payload_too_large_correct_errors(tmp).build().map_err(|e| {
+                        ::aws_smithy_runtime_api::client::orchestrator::OrchestratorError::other(::aws_smithy_runtime_api::box_error::BoxError::from(
+                            e,
+                        ))
+                    })?
+                }),
                 "UnsupportedMediaType" => crate::operation::reverse::ReverseError::UnsupportedMediaType({
                     let mut deser = protocol.deserialize_error_response(response, _cfg).map_err(|e| {
                         ::aws_smithy_runtime_api::client::orchestrator::OrchestratorError::other(::aws_smithy_runtime_api::box_error::BoxError::from(
@@ -404,25 +442,6 @@ impl ::aws_smithy_runtime_api::client::ser_de::DeserializeResponse for ReverseRe
                     })?;
                     let tmp = tmp.meta(generic);
                     crate::serde_util::unsupported_media_type_correct_errors(tmp).build().map_err(|e| {
-                        ::aws_smithy_runtime_api::client::orchestrator::OrchestratorError::other(::aws_smithy_runtime_api::box_error::BoxError::from(
-                            e,
-                        ))
-                    })?
-                }),
-                "ClientError" => crate::operation::reverse::ReverseError::ClientError({
-                    let mut deser = protocol.deserialize_error_response(response, _cfg).map_err(|e| {
-                        ::aws_smithy_runtime_api::client::orchestrator::OrchestratorError::other(::aws_smithy_runtime_api::box_error::BoxError::from(
-                            e,
-                        ))
-                    })?;
-                    let mut tmp = <crate::types::error::builders::ClientErrorBuilder>::default();
-                    tmp.deserialize_members(&mut *deser).map_err(|e| {
-                        ::aws_smithy_runtime_api::client::orchestrator::OrchestratorError::other(::aws_smithy_runtime_api::box_error::BoxError::from(
-                            e,
-                        ))
-                    })?;
-                    let tmp = tmp.meta(generic);
-                    crate::serde_util::client_error_correct_errors(tmp).build().map_err(|e| {
                         ::aws_smithy_runtime_api::client::orchestrator::OrchestratorError::other(::aws_smithy_runtime_api::box_error::BoxError::from(
                             e,
                         ))
@@ -499,25 +518,6 @@ impl ::aws_smithy_runtime_api::client::ser_de::DeserializeResponse for ReverseRe
                     })?;
                     let tmp = tmp.meta(generic);
                     crate::serde_util::gateway_timeout_correct_errors(tmp).build().map_err(|e| {
-                        ::aws_smithy_runtime_api::client::orchestrator::OrchestratorError::other(::aws_smithy_runtime_api::box_error::BoxError::from(
-                            e,
-                        ))
-                    })?
-                }),
-                "ServerError" => crate::operation::reverse::ReverseError::ServerError({
-                    let mut deser = protocol.deserialize_error_response(response, _cfg).map_err(|e| {
-                        ::aws_smithy_runtime_api::client::orchestrator::OrchestratorError::other(::aws_smithy_runtime_api::box_error::BoxError::from(
-                            e,
-                        ))
-                    })?;
-                    let mut tmp = <crate::types::error::builders::ServerErrorBuilder>::default();
-                    tmp.deserialize_members(&mut *deser).map_err(|e| {
-                        ::aws_smithy_runtime_api::client::orchestrator::OrchestratorError::other(::aws_smithy_runtime_api::box_error::BoxError::from(
-                            e,
-                        ))
-                    })?;
-                    let tmp = tmp.meta(generic);
-                    crate::serde_util::server_error_correct_errors(tmp).build().map_err(|e| {
                         ::aws_smithy_runtime_api::client::orchestrator::OrchestratorError::other(::aws_smithy_runtime_api::box_error::BoxError::from(
                             e,
                         ))
@@ -633,24 +633,24 @@ impl ::aws_smithy_runtime_api::client::interceptors::Intercept for ReverseEndpoi
 #[non_exhaustive]
 #[derive(::std::fmt::Debug)]
 pub enum ReverseError {
-    /// 400: the request is invalid (malformed JSON, wrong types, violated constraints, bad target).
+    /// The request body is valid JSON but violates the operation's types or constraints: a wrong type, a missing or unknown field, an unknown enum value or union variant, or a violated field rule.
+    ValidationError(crate::types::error::ValidationError),
+    /// The request is malformed: the body is not valid JSON, or the target is invalid.
     BadRequest(crate::types::error::BadRequest),
-    /// 404: the addressed resource or operation does not exist.
+    /// The addressed API, route or operation does not exist.
     NotFound(crate::types::error::NotFound),
-    /// 415: the request body is not `application/json`.
+    /// The request body exceeds the size limit.
+    PayloadTooLarge(crate::types::error::PayloadTooLarge),
+    /// The request body is not `application/json`.
     UnsupportedMediaType(crate::types::error::UnsupportedMediaType),
-    /// Any other 4xx status chosen by the API (e.g. 409); the response's status is the actual one.
-    ClientError(crate::types::error::ClientError),
-    /// 500: unexpected failure in the API.
+    /// Unexpected failure in the API.
     InternalError(crate::types::error::InternalError),
-    /// 502: the proxy could not reach the API or got an invalid response.
+    /// The proxy could not reach the API or got an invalid response from it.
     BadGateway(crate::types::error::BadGateway),
-    /// 503: no healthy instance of the API, or the proxy is overloaded.
+    /// No healthy instance of the API, or the proxy is overloaded; retry later.
     ServiceUnavailable(crate::types::error::ServiceUnavailable),
-    /// 504: the API did not answer in time.
+    /// The API did not answer in time.
     GatewayTimeout(crate::types::error::GatewayTimeout),
-    /// Any other 5xx status chosen by the API; the response's status is the actual one.
-    ServerError(crate::types::error::ServerError),
     /// An unexpected error occurred (e.g., invalid JSON returned by the service or an unknown error code).
     #[deprecated(note = "Matching `Unhandled` directly is not forwards compatible. Instead, match using a \
     variable wildcard pattern and check `.code()`:
@@ -684,17 +684,21 @@ impl ReverseError {
     ///
     pub fn meta(&self) -> &::aws_smithy_types::error::ErrorMetadata {
         match self {
+            Self::ValidationError(e) => ::aws_smithy_types::error::metadata::ProvideErrorMetadata::meta(e),
             Self::BadRequest(e) => ::aws_smithy_types::error::metadata::ProvideErrorMetadata::meta(e),
             Self::NotFound(e) => ::aws_smithy_types::error::metadata::ProvideErrorMetadata::meta(e),
+            Self::PayloadTooLarge(e) => ::aws_smithy_types::error::metadata::ProvideErrorMetadata::meta(e),
             Self::UnsupportedMediaType(e) => ::aws_smithy_types::error::metadata::ProvideErrorMetadata::meta(e),
-            Self::ClientError(e) => ::aws_smithy_types::error::metadata::ProvideErrorMetadata::meta(e),
             Self::InternalError(e) => ::aws_smithy_types::error::metadata::ProvideErrorMetadata::meta(e),
             Self::BadGateway(e) => ::aws_smithy_types::error::metadata::ProvideErrorMetadata::meta(e),
             Self::ServiceUnavailable(e) => ::aws_smithy_types::error::metadata::ProvideErrorMetadata::meta(e),
             Self::GatewayTimeout(e) => ::aws_smithy_types::error::metadata::ProvideErrorMetadata::meta(e),
-            Self::ServerError(e) => ::aws_smithy_types::error::metadata::ProvideErrorMetadata::meta(e),
             Self::Unhandled(e) => &e.meta,
         }
+    }
+    /// Returns `true` if the error kind is `ReverseError::ValidationError`.
+    pub fn is_validation_error(&self) -> bool {
+        matches!(self, Self::ValidationError(_))
     }
     /// Returns `true` if the error kind is `ReverseError::BadRequest`.
     pub fn is_bad_request(&self) -> bool {
@@ -704,13 +708,13 @@ impl ReverseError {
     pub fn is_not_found(&self) -> bool {
         matches!(self, Self::NotFound(_))
     }
+    /// Returns `true` if the error kind is `ReverseError::PayloadTooLarge`.
+    pub fn is_payload_too_large(&self) -> bool {
+        matches!(self, Self::PayloadTooLarge(_))
+    }
     /// Returns `true` if the error kind is `ReverseError::UnsupportedMediaType`.
     pub fn is_unsupported_media_type(&self) -> bool {
         matches!(self, Self::UnsupportedMediaType(_))
-    }
-    /// Returns `true` if the error kind is `ReverseError::ClientError`.
-    pub fn is_client_error(&self) -> bool {
-        matches!(self, Self::ClientError(_))
     }
     /// Returns `true` if the error kind is `ReverseError::InternalError`.
     pub fn is_internal_error(&self) -> bool {
@@ -728,23 +732,19 @@ impl ReverseError {
     pub fn is_gateway_timeout(&self) -> bool {
         matches!(self, Self::GatewayTimeout(_))
     }
-    /// Returns `true` if the error kind is `ReverseError::ServerError`.
-    pub fn is_server_error(&self) -> bool {
-        matches!(self, Self::ServerError(_))
-    }
 }
 impl ::std::error::Error for ReverseError {
     fn source(&self) -> ::std::option::Option<&(dyn ::std::error::Error + 'static)> {
         match self {
+            Self::ValidationError(_inner) => ::std::option::Option::Some(_inner),
             Self::BadRequest(_inner) => ::std::option::Option::Some(_inner),
             Self::NotFound(_inner) => ::std::option::Option::Some(_inner),
+            Self::PayloadTooLarge(_inner) => ::std::option::Option::Some(_inner),
             Self::UnsupportedMediaType(_inner) => ::std::option::Option::Some(_inner),
-            Self::ClientError(_inner) => ::std::option::Option::Some(_inner),
             Self::InternalError(_inner) => ::std::option::Option::Some(_inner),
             Self::BadGateway(_inner) => ::std::option::Option::Some(_inner),
             Self::ServiceUnavailable(_inner) => ::std::option::Option::Some(_inner),
             Self::GatewayTimeout(_inner) => ::std::option::Option::Some(_inner),
-            Self::ServerError(_inner) => ::std::option::Option::Some(_inner),
             Self::Unhandled(_inner) => ::std::option::Option::Some(&*_inner.source),
         }
     }
@@ -752,15 +752,15 @@ impl ::std::error::Error for ReverseError {
 impl ::std::fmt::Display for ReverseError {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
         match self {
+            Self::ValidationError(_inner) => _inner.fmt(f),
             Self::BadRequest(_inner) => _inner.fmt(f),
             Self::NotFound(_inner) => _inner.fmt(f),
+            Self::PayloadTooLarge(_inner) => _inner.fmt(f),
             Self::UnsupportedMediaType(_inner) => _inner.fmt(f),
-            Self::ClientError(_inner) => _inner.fmt(f),
             Self::InternalError(_inner) => _inner.fmt(f),
             Self::BadGateway(_inner) => _inner.fmt(f),
             Self::ServiceUnavailable(_inner) => _inner.fmt(f),
             Self::GatewayTimeout(_inner) => _inner.fmt(f),
-            Self::ServerError(_inner) => _inner.fmt(f),
             Self::Unhandled(_inner) => {
                 if let ::std::option::Option::Some(code) = ::aws_smithy_types::error::metadata::ProvideErrorMetadata::code(self) {
                     write!(f, "unhandled error ({code})")
@@ -776,21 +776,24 @@ impl ::aws_smithy_types::retry::ProvideErrorKind for ReverseError {
         ::aws_smithy_types::error::metadata::ProvideErrorMetadata::code(self)
     }
     fn retryable_error_kind(&self) -> ::std::option::Option<::aws_smithy_types::retry::ErrorKind> {
-        ::std::option::Option::None
+        match self {
+            Self::ServiceUnavailable(inner) => ::std::option::Option::Some(inner.retryable_error_kind()),
+            _ => ::std::option::Option::None,
+        }
     }
 }
 impl ::aws_smithy_types::error::metadata::ProvideErrorMetadata for ReverseError {
     fn meta(&self) -> &::aws_smithy_types::error::ErrorMetadata {
         match self {
+            Self::ValidationError(_inner) => ::aws_smithy_types::error::metadata::ProvideErrorMetadata::meta(_inner),
             Self::BadRequest(_inner) => ::aws_smithy_types::error::metadata::ProvideErrorMetadata::meta(_inner),
             Self::NotFound(_inner) => ::aws_smithy_types::error::metadata::ProvideErrorMetadata::meta(_inner),
+            Self::PayloadTooLarge(_inner) => ::aws_smithy_types::error::metadata::ProvideErrorMetadata::meta(_inner),
             Self::UnsupportedMediaType(_inner) => ::aws_smithy_types::error::metadata::ProvideErrorMetadata::meta(_inner),
-            Self::ClientError(_inner) => ::aws_smithy_types::error::metadata::ProvideErrorMetadata::meta(_inner),
             Self::InternalError(_inner) => ::aws_smithy_types::error::metadata::ProvideErrorMetadata::meta(_inner),
             Self::BadGateway(_inner) => ::aws_smithy_types::error::metadata::ProvideErrorMetadata::meta(_inner),
             Self::ServiceUnavailable(_inner) => ::aws_smithy_types::error::metadata::ProvideErrorMetadata::meta(_inner),
             Self::GatewayTimeout(_inner) => ::aws_smithy_types::error::metadata::ProvideErrorMetadata::meta(_inner),
-            Self::ServerError(_inner) => ::aws_smithy_types::error::metadata::ProvideErrorMetadata::meta(_inner),
             Self::Unhandled(_inner) => &_inner.meta,
         }
     }

@@ -1,20 +1,31 @@
 // smithy-typescript generated code
+import type { EchoStyle } from "./enums";
+
 /**
  * Message to echo back.
  * @public
  */
 export interface EchoInput {
   /**
-   * Text to echo, at most 10000 characters.
+   * Text to echo, at most 10000 characters. Exactly `trigger:quota` fails with
+   * `QuotaExceeded`; the words `forbidden`, `secret` and `classified` (any
+   * case) fail with `ForbiddenWord`.
    * @public
    */
   message: string;
 
   /**
-   * How many times to repeat the message.
+   * How many times to repeat the message. The output must not exceed 100000
+   * characters (`OutputTooLarge`).
    * @public
    */
   repeat?: number | undefined;
+
+  /**
+   * How the message is transformed before it is repeated.
+   * @public
+   */
+  style?: EchoStyle | undefined;
 }
 
 /**
@@ -23,7 +34,7 @@ export interface EchoInput {
  */
 export interface EchoOutput {
   /**
-   * The message repeated `repeated` times.
+   * The styled message repeated `repeated` times.
    * @public
    */
   message: string;
@@ -33,6 +44,12 @@ export interface EchoOutput {
    * @public
    */
   repeated: number;
+
+  /**
+   * How the message is transformed before it is repeated.
+   * @public
+   */
+  style: EchoStyle;
 
   /**
    * Name of the API that served the request.

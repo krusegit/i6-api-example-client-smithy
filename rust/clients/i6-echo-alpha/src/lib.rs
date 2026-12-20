@@ -32,7 +32,7 @@
 //! either a successful output or a [`SdkError`](crate::error::SdkError).
 //!
 //! Some of these API inputs may be structs or enums to provide more complex structured information.
-//! There are some simpler types for
+//! These structs and enums live in [`types`](crate::types). There are some simpler types for
 //! representing data such as date times or binary blobs that live in [`primitives`](crate::primitives).
 //!
 //! All types required to configure a client via the [`Config`](crate::Config) struct live
@@ -118,15 +118,15 @@ pub mod primitives;
 
 mod type_registry;
 
+/// Data structures used by operation inputs/outputs.
+pub mod types;
+
 /// All operations that this crate can perform.
 pub mod operation;
 
 mod sdk_feature_tracker;
 
 mod serde_util;
-
-/// Data structures used by operation inputs/outputs.
-pub mod types;
 
 pub(crate) mod schema_serde;
 

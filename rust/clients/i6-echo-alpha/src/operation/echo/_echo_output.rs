@@ -4,17 +4,19 @@
 #[non_exhaustive]
 #[derive(::std::clone::Clone, ::std::cmp::PartialEq, ::std::fmt::Debug)]
 pub struct EchoOutput {
-    /// The message repeated `repeated` times.
+    /// The styled message repeated `repeated` times.
     pub message: ::std::string::String,
     /// Number of repetitions applied.
     pub repeated: i64,
+    /// How the message is transformed before it is repeated.
+    pub style: crate::types::EchoStyle,
     /// Name of the API that served the request.
     pub served_by: ::std::string::String,
     /// Instance id of the serving process.
     pub instance: ::std::string::String,
 }
 impl EchoOutput {
-    /// The message repeated `repeated` times.
+    /// The styled message repeated `repeated` times.
     pub fn message(&self) -> &str {
         use std::ops::Deref;
         self.message.deref()
@@ -22,6 +24,10 @@ impl EchoOutput {
     /// Number of repetitions applied.
     pub fn repeated(&self) -> i64 {
         self.repeated
+    }
+    /// How the message is transformed before it is repeated.
+    pub fn style(&self) -> &crate::types::EchoStyle {
+        &self.style
     }
     /// Name of the API that served the request.
     pub fn served_by(&self) -> &str {
@@ -47,22 +53,23 @@ impl EchoOutput {
 pub struct EchoOutputBuilder {
     pub(crate) message: ::std::option::Option<::std::string::String>,
     pub(crate) repeated: ::std::option::Option<i64>,
+    pub(crate) style: ::std::option::Option<crate::types::EchoStyle>,
     pub(crate) served_by: ::std::option::Option<::std::string::String>,
     pub(crate) instance: ::std::option::Option<::std::string::String>,
 }
 impl EchoOutputBuilder {
-    /// The message repeated `repeated` times.
+    /// The styled message repeated `repeated` times.
     /// This field is required.
     pub fn message(mut self, input: impl ::std::convert::Into<::std::string::String>) -> Self {
         self.message = ::std::option::Option::Some(input.into());
         self
     }
-    /// The message repeated `repeated` times.
+    /// The styled message repeated `repeated` times.
     pub fn set_message(mut self, input: ::std::option::Option<::std::string::String>) -> Self {
         self.message = input;
         self
     }
-    /// The message repeated `repeated` times.
+    /// The styled message repeated `repeated` times.
     pub fn get_message(&self) -> &::std::option::Option<::std::string::String> {
         &self.message
     }
@@ -80,6 +87,21 @@ impl EchoOutputBuilder {
     /// Number of repetitions applied.
     pub fn get_repeated(&self) -> &::std::option::Option<i64> {
         &self.repeated
+    }
+    /// How the message is transformed before it is repeated.
+    /// This field is required.
+    pub fn style(mut self, input: crate::types::EchoStyle) -> Self {
+        self.style = ::std::option::Option::Some(input);
+        self
+    }
+    /// How the message is transformed before it is repeated.
+    pub fn set_style(mut self, input: ::std::option::Option<crate::types::EchoStyle>) -> Self {
+        self.style = input;
+        self
+    }
+    /// How the message is transformed before it is repeated.
+    pub fn get_style(&self) -> &::std::option::Option<crate::types::EchoStyle> {
+        &self.style
     }
     /// Name of the API that served the request.
     /// This field is required.
@@ -115,6 +137,7 @@ impl EchoOutputBuilder {
     /// This method will fail if any of the following fields are not set:
     /// - [`message`](crate::operation::echo::builders::EchoOutputBuilder::message)
     /// - [`repeated`](crate::operation::echo::builders::EchoOutputBuilder::repeated)
+    /// - [`style`](crate::operation::echo::builders::EchoOutputBuilder::style)
     /// - [`served_by`](crate::operation::echo::builders::EchoOutputBuilder::served_by)
     /// - [`instance`](crate::operation::echo::builders::EchoOutputBuilder::instance)
     pub fn build(self) -> ::std::result::Result<crate::operation::echo::EchoOutput, ::aws_smithy_types::error::operation::BuildError> {
@@ -129,6 +152,12 @@ impl EchoOutputBuilder {
                 ::aws_smithy_types::error::operation::BuildError::missing_field(
                     "repeated",
                     "repeated was not specified but it is required when building EchoOutput",
+                )
+            })?,
+            style: self.style.ok_or_else(|| {
+                ::aws_smithy_types::error::operation::BuildError::missing_field(
+                    "style",
+                    "style was not specified but it is required when building EchoOutput",
                 )
             })?,
             served_by: self.served_by.ok_or_else(|| {

@@ -114,18 +114,6 @@ pub(crate) mod error_registry {
                             ).with_serializable::<crate::types::error::BadRequest>(),
                 )
 .insert(
-                    crate::types::error::ClientError::SCHEMA.shape_id().clone(),
-                    ::aws_smithy_schema::registry::RegistryEntry::new_error(
-                                crate::types::error::ClientError::SCHEMA,
-                                |d: &mut dyn ::aws_smithy_schema::serde::ShapeDeserializer| -> ::std::result::Result<::aws_smithy_types::type_erasure::TypeErasedBox, ::aws_smithy_schema::serde::SerdeError> {
-                            ::std::result::Result::Ok(::aws_smithy_types::type_erasure::TypeErasedBox::new(crate::types::error::ClientError::deserialize(d)?))
-                        },
-                                |d: &mut dyn ::aws_smithy_schema::serde::ShapeDeserializer| -> ::std::result::Result<::std::boxed::Box<dyn ::std::error::Error + ::std::marker::Send + ::std::marker::Sync>, ::aws_smithy_schema::serde::SerdeError> {
-                                    ::std::result::Result::Ok(::std::boxed::Box::new(crate::types::error::ClientError::deserialize(d)?))
-                                },
-                            ).with_serializable::<crate::types::error::ClientError>(),
-                )
-.insert(
                     crate::types::error::GatewayTimeout::SCHEMA.shape_id().clone(),
                     ::aws_smithy_schema::registry::RegistryEntry::new_error(
                                 crate::types::error::GatewayTimeout::SCHEMA,
@@ -162,16 +150,16 @@ pub(crate) mod error_registry {
                             ).with_serializable::<crate::types::error::NotFound>(),
                 )
 .insert(
-                    crate::types::error::ServerError::SCHEMA.shape_id().clone(),
+                    crate::types::error::PayloadTooLarge::SCHEMA.shape_id().clone(),
                     ::aws_smithy_schema::registry::RegistryEntry::new_error(
-                                crate::types::error::ServerError::SCHEMA,
+                                crate::types::error::PayloadTooLarge::SCHEMA,
                                 |d: &mut dyn ::aws_smithy_schema::serde::ShapeDeserializer| -> ::std::result::Result<::aws_smithy_types::type_erasure::TypeErasedBox, ::aws_smithy_schema::serde::SerdeError> {
-                            ::std::result::Result::Ok(::aws_smithy_types::type_erasure::TypeErasedBox::new(crate::types::error::ServerError::deserialize(d)?))
+                            ::std::result::Result::Ok(::aws_smithy_types::type_erasure::TypeErasedBox::new(crate::types::error::PayloadTooLarge::deserialize(d)?))
                         },
                                 |d: &mut dyn ::aws_smithy_schema::serde::ShapeDeserializer| -> ::std::result::Result<::std::boxed::Box<dyn ::std::error::Error + ::std::marker::Send + ::std::marker::Sync>, ::aws_smithy_schema::serde::SerdeError> {
-                                    ::std::result::Result::Ok(::std::boxed::Box::new(crate::types::error::ServerError::deserialize(d)?))
+                                    ::std::result::Result::Ok(::std::boxed::Box::new(crate::types::error::PayloadTooLarge::deserialize(d)?))
                                 },
-                            ).with_serializable::<crate::types::error::ServerError>(),
+                            ).with_serializable::<crate::types::error::PayloadTooLarge>(),
                 )
 .insert(
                     crate::types::error::ServiceUnavailable::SCHEMA.shape_id().clone(),
@@ -196,6 +184,54 @@ pub(crate) mod error_registry {
                                     ::std::result::Result::Ok(::std::boxed::Box::new(crate::types::error::UnsupportedMediaType::deserialize(d)?))
                                 },
                             ).with_serializable::<crate::types::error::UnsupportedMediaType>(),
+                )
+.insert(
+                    crate::types::error::ValidationError::SCHEMA.shape_id().clone(),
+                    ::aws_smithy_schema::registry::RegistryEntry::new_error(
+                                crate::types::error::ValidationError::SCHEMA,
+                                |d: &mut dyn ::aws_smithy_schema::serde::ShapeDeserializer| -> ::std::result::Result<::aws_smithy_types::type_erasure::TypeErasedBox, ::aws_smithy_schema::serde::SerdeError> {
+                            ::std::result::Result::Ok(::aws_smithy_types::type_erasure::TypeErasedBox::new(crate::types::error::ValidationError::deserialize(d)?))
+                        },
+                                |d: &mut dyn ::aws_smithy_schema::serde::ShapeDeserializer| -> ::std::result::Result<::std::boxed::Box<dyn ::std::error::Error + ::std::marker::Send + ::std::marker::Sync>, ::aws_smithy_schema::serde::SerdeError> {
+                                    ::std::result::Result::Ok(::std::boxed::Box::new(crate::types::error::ValidationError::deserialize(d)?))
+                                },
+                            ).with_serializable::<crate::types::error::ValidationError>(),
+                )
+.insert(
+                    crate::types::error::ForbiddenWord::SCHEMA.shape_id().clone(),
+                    ::aws_smithy_schema::registry::RegistryEntry::new_error(
+                                crate::types::error::ForbiddenWord::SCHEMA,
+                                |d: &mut dyn ::aws_smithy_schema::serde::ShapeDeserializer| -> ::std::result::Result<::aws_smithy_types::type_erasure::TypeErasedBox, ::aws_smithy_schema::serde::SerdeError> {
+                            ::std::result::Result::Ok(::aws_smithy_types::type_erasure::TypeErasedBox::new(crate::types::error::ForbiddenWord::deserialize(d)?))
+                        },
+                                |d: &mut dyn ::aws_smithy_schema::serde::ShapeDeserializer| -> ::std::result::Result<::std::boxed::Box<dyn ::std::error::Error + ::std::marker::Send + ::std::marker::Sync>, ::aws_smithy_schema::serde::SerdeError> {
+                                    ::std::result::Result::Ok(::std::boxed::Box::new(crate::types::error::ForbiddenWord::deserialize(d)?))
+                                },
+                            ).with_serializable::<crate::types::error::ForbiddenWord>(),
+                )
+.insert(
+                    crate::types::error::OutputTooLarge::SCHEMA.shape_id().clone(),
+                    ::aws_smithy_schema::registry::RegistryEntry::new_error(
+                                crate::types::error::OutputTooLarge::SCHEMA,
+                                |d: &mut dyn ::aws_smithy_schema::serde::ShapeDeserializer| -> ::std::result::Result<::aws_smithy_types::type_erasure::TypeErasedBox, ::aws_smithy_schema::serde::SerdeError> {
+                            ::std::result::Result::Ok(::aws_smithy_types::type_erasure::TypeErasedBox::new(crate::types::error::OutputTooLarge::deserialize(d)?))
+                        },
+                                |d: &mut dyn ::aws_smithy_schema::serde::ShapeDeserializer| -> ::std::result::Result<::std::boxed::Box<dyn ::std::error::Error + ::std::marker::Send + ::std::marker::Sync>, ::aws_smithy_schema::serde::SerdeError> {
+                                    ::std::result::Result::Ok(::std::boxed::Box::new(crate::types::error::OutputTooLarge::deserialize(d)?))
+                                },
+                            ).with_serializable::<crate::types::error::OutputTooLarge>(),
+                )
+.insert(
+                    crate::types::error::QuotaExceeded::SCHEMA.shape_id().clone(),
+                    ::aws_smithy_schema::registry::RegistryEntry::new_error(
+                                crate::types::error::QuotaExceeded::SCHEMA,
+                                |d: &mut dyn ::aws_smithy_schema::serde::ShapeDeserializer| -> ::std::result::Result<::aws_smithy_types::type_erasure::TypeErasedBox, ::aws_smithy_schema::serde::SerdeError> {
+                            ::std::result::Result::Ok(::aws_smithy_types::type_erasure::TypeErasedBox::new(crate::types::error::QuotaExceeded::deserialize(d)?))
+                        },
+                                |d: &mut dyn ::aws_smithy_schema::serde::ShapeDeserializer| -> ::std::result::Result<::std::boxed::Box<dyn ::std::error::Error + ::std::marker::Send + ::std::marker::Sync>, ::aws_smithy_schema::serde::SerdeError> {
+                                    ::std::result::Result::Ok(::std::boxed::Box::new(crate::types::error::QuotaExceeded::deserialize(d)?))
+                                },
+                            ).with_serializable::<crate::types::error::QuotaExceeded>(),
                 )
                             .build()
     });
@@ -345,6 +381,25 @@ impl ::aws_smithy_runtime_api::client::ser_de::DeserializeResponse for EchoRespo
             };
             let _error_message = generic.message().map(|msg| msg.to_owned());
             let err = match error_code {
+                "ValidationError" => crate::operation::echo::EchoError::ValidationError({
+                    let mut deser = protocol.deserialize_error_response(response, _cfg).map_err(|e| {
+                        ::aws_smithy_runtime_api::client::orchestrator::OrchestratorError::other(::aws_smithy_runtime_api::box_error::BoxError::from(
+                            e,
+                        ))
+                    })?;
+                    let mut tmp = <crate::types::error::builders::ValidationErrorBuilder>::default();
+                    tmp.deserialize_members(&mut *deser).map_err(|e| {
+                        ::aws_smithy_runtime_api::client::orchestrator::OrchestratorError::other(::aws_smithy_runtime_api::box_error::BoxError::from(
+                            e,
+                        ))
+                    })?;
+                    let tmp = tmp.meta(generic);
+                    crate::serde_util::validation_error_correct_errors(tmp).build().map_err(|e| {
+                        ::aws_smithy_runtime_api::client::orchestrator::OrchestratorError::other(::aws_smithy_runtime_api::box_error::BoxError::from(
+                            e,
+                        ))
+                    })?
+                }),
                 "BadRequest" => crate::operation::echo::EchoError::BadRequest({
                     let mut deser = protocol.deserialize_error_response(response, _cfg).map_err(|e| {
                         ::aws_smithy_runtime_api::client::orchestrator::OrchestratorError::other(::aws_smithy_runtime_api::box_error::BoxError::from(
@@ -383,6 +438,25 @@ impl ::aws_smithy_runtime_api::client::ser_de::DeserializeResponse for EchoRespo
                         ))
                     })?
                 }),
+                "PayloadTooLarge" => crate::operation::echo::EchoError::PayloadTooLarge({
+                    let mut deser = protocol.deserialize_error_response(response, _cfg).map_err(|e| {
+                        ::aws_smithy_runtime_api::client::orchestrator::OrchestratorError::other(::aws_smithy_runtime_api::box_error::BoxError::from(
+                            e,
+                        ))
+                    })?;
+                    let mut tmp = <crate::types::error::builders::PayloadTooLargeBuilder>::default();
+                    tmp.deserialize_members(&mut *deser).map_err(|e| {
+                        ::aws_smithy_runtime_api::client::orchestrator::OrchestratorError::other(::aws_smithy_runtime_api::box_error::BoxError::from(
+                            e,
+                        ))
+                    })?;
+                    let tmp = tmp.meta(generic);
+                    crate::serde_util::payload_too_large_correct_errors(tmp).build().map_err(|e| {
+                        ::aws_smithy_runtime_api::client::orchestrator::OrchestratorError::other(::aws_smithy_runtime_api::box_error::BoxError::from(
+                            e,
+                        ))
+                    })?
+                }),
                 "UnsupportedMediaType" => crate::operation::echo::EchoError::UnsupportedMediaType({
                     let mut deser = protocol.deserialize_error_response(response, _cfg).map_err(|e| {
                         ::aws_smithy_runtime_api::client::orchestrator::OrchestratorError::other(::aws_smithy_runtime_api::box_error::BoxError::from(
@@ -397,25 +471,6 @@ impl ::aws_smithy_runtime_api::client::ser_de::DeserializeResponse for EchoRespo
                     })?;
                     let tmp = tmp.meta(generic);
                     crate::serde_util::unsupported_media_type_correct_errors(tmp).build().map_err(|e| {
-                        ::aws_smithy_runtime_api::client::orchestrator::OrchestratorError::other(::aws_smithy_runtime_api::box_error::BoxError::from(
-                            e,
-                        ))
-                    })?
-                }),
-                "ClientError" => crate::operation::echo::EchoError::ClientError({
-                    let mut deser = protocol.deserialize_error_response(response, _cfg).map_err(|e| {
-                        ::aws_smithy_runtime_api::client::orchestrator::OrchestratorError::other(::aws_smithy_runtime_api::box_error::BoxError::from(
-                            e,
-                        ))
-                    })?;
-                    let mut tmp = <crate::types::error::builders::ClientErrorBuilder>::default();
-                    tmp.deserialize_members(&mut *deser).map_err(|e| {
-                        ::aws_smithy_runtime_api::client::orchestrator::OrchestratorError::other(::aws_smithy_runtime_api::box_error::BoxError::from(
-                            e,
-                        ))
-                    })?;
-                    let tmp = tmp.meta(generic);
-                    crate::serde_util::client_error_correct_errors(tmp).build().map_err(|e| {
                         ::aws_smithy_runtime_api::client::orchestrator::OrchestratorError::other(::aws_smithy_runtime_api::box_error::BoxError::from(
                             e,
                         ))
@@ -497,20 +552,58 @@ impl ::aws_smithy_runtime_api::client::ser_de::DeserializeResponse for EchoRespo
                         ))
                     })?
                 }),
-                "ServerError" => crate::operation::echo::EchoError::ServerError({
+                "ForbiddenWord" => crate::operation::echo::EchoError::ForbiddenWord({
                     let mut deser = protocol.deserialize_error_response(response, _cfg).map_err(|e| {
                         ::aws_smithy_runtime_api::client::orchestrator::OrchestratorError::other(::aws_smithy_runtime_api::box_error::BoxError::from(
                             e,
                         ))
                     })?;
-                    let mut tmp = <crate::types::error::builders::ServerErrorBuilder>::default();
+                    let mut tmp = <crate::types::error::builders::ForbiddenWordBuilder>::default();
                     tmp.deserialize_members(&mut *deser).map_err(|e| {
                         ::aws_smithy_runtime_api::client::orchestrator::OrchestratorError::other(::aws_smithy_runtime_api::box_error::BoxError::from(
                             e,
                         ))
                     })?;
                     let tmp = tmp.meta(generic);
-                    crate::serde_util::server_error_correct_errors(tmp).build().map_err(|e| {
+                    crate::serde_util::forbidden_word_correct_errors(tmp).build().map_err(|e| {
+                        ::aws_smithy_runtime_api::client::orchestrator::OrchestratorError::other(::aws_smithy_runtime_api::box_error::BoxError::from(
+                            e,
+                        ))
+                    })?
+                }),
+                "OutputTooLarge" => crate::operation::echo::EchoError::OutputTooLarge({
+                    let mut deser = protocol.deserialize_error_response(response, _cfg).map_err(|e| {
+                        ::aws_smithy_runtime_api::client::orchestrator::OrchestratorError::other(::aws_smithy_runtime_api::box_error::BoxError::from(
+                            e,
+                        ))
+                    })?;
+                    let mut tmp = <crate::types::error::builders::OutputTooLargeBuilder>::default();
+                    tmp.deserialize_members(&mut *deser).map_err(|e| {
+                        ::aws_smithy_runtime_api::client::orchestrator::OrchestratorError::other(::aws_smithy_runtime_api::box_error::BoxError::from(
+                            e,
+                        ))
+                    })?;
+                    let tmp = tmp.meta(generic);
+                    crate::serde_util::output_too_large_correct_errors(tmp).build().map_err(|e| {
+                        ::aws_smithy_runtime_api::client::orchestrator::OrchestratorError::other(::aws_smithy_runtime_api::box_error::BoxError::from(
+                            e,
+                        ))
+                    })?
+                }),
+                "QuotaExceeded" => crate::operation::echo::EchoError::QuotaExceeded({
+                    let mut deser = protocol.deserialize_error_response(response, _cfg).map_err(|e| {
+                        ::aws_smithy_runtime_api::client::orchestrator::OrchestratorError::other(::aws_smithy_runtime_api::box_error::BoxError::from(
+                            e,
+                        ))
+                    })?;
+                    let mut tmp = <crate::types::error::builders::QuotaExceededBuilder>::default();
+                    tmp.deserialize_members(&mut *deser).map_err(|e| {
+                        ::aws_smithy_runtime_api::client::orchestrator::OrchestratorError::other(::aws_smithy_runtime_api::box_error::BoxError::from(
+                            e,
+                        ))
+                    })?;
+                    let tmp = tmp.meta(generic);
+                    crate::serde_util::quota_exceeded_correct_errors(tmp).build().map_err(|e| {
                         ::aws_smithy_runtime_api::client::orchestrator::OrchestratorError::other(::aws_smithy_runtime_api::box_error::BoxError::from(
                             e,
                         ))
@@ -623,24 +716,30 @@ impl ::aws_smithy_runtime_api::client::interceptors::Intercept for EchoEndpointP
 #[non_exhaustive]
 #[derive(::std::fmt::Debug)]
 pub enum EchoError {
-    /// 400: the request is invalid (malformed JSON, wrong types, violated constraints, bad target).
+    /// The request body is valid JSON but violates the operation's types or constraints: a wrong type, a missing or unknown field, an unknown enum value or union variant, or a violated field rule.
+    ValidationError(crate::types::error::ValidationError),
+    /// The request is malformed: the body is not valid JSON, or the target is invalid.
     BadRequest(crate::types::error::BadRequest),
-    /// 404: the addressed resource or operation does not exist.
+    /// The addressed API, route or operation does not exist.
     NotFound(crate::types::error::NotFound),
-    /// 415: the request body is not `application/json`.
+    /// The request body exceeds the size limit.
+    PayloadTooLarge(crate::types::error::PayloadTooLarge),
+    /// The request body is not `application/json`.
     UnsupportedMediaType(crate::types::error::UnsupportedMediaType),
-    /// Any other 4xx status chosen by the API (e.g. 409); the response's status is the actual one.
-    ClientError(crate::types::error::ClientError),
-    /// 500: unexpected failure in the API.
+    /// Unexpected failure in the API.
     InternalError(crate::types::error::InternalError),
-    /// 502: the proxy could not reach the API or got an invalid response.
+    /// The proxy could not reach the API or got an invalid response from it.
     BadGateway(crate::types::error::BadGateway),
-    /// 503: no healthy instance of the API, or the proxy is overloaded.
+    /// No healthy instance of the API, or the proxy is overloaded; retry later.
     ServiceUnavailable(crate::types::error::ServiceUnavailable),
-    /// 504: the API did not answer in time.
+    /// The API did not answer in time.
     GatewayTimeout(crate::types::error::GatewayTimeout),
-    /// Any other 5xx status chosen by the API; the response's status is the actual one.
-    ServerError(crate::types::error::ServerError),
+    /// The message contains a forbidden word (`forbidden`, `secret` or `classified`, compared case-insensitively on words split at non-alphanumeric characters).
+    ForbiddenWord(crate::types::error::ForbiddenWord),
+    /// The output would be longer than 100000 characters.
+    OutputTooLarge(crate::types::error::OutputTooLarge),
+    /// The echo quota is exhausted: sent when the message is exactly `trigger:quota` (a deterministic demo trigger). Retry after `retry_after_ms`.
+    QuotaExceeded(crate::types::error::QuotaExceeded),
     /// An unexpected error occurred (e.g., invalid JSON returned by the service or an unknown error code).
     #[deprecated(note = "Matching `Unhandled` directly is not forwards compatible. Instead, match using a \
     variable wildcard pattern and check `.code()`:
@@ -674,17 +773,24 @@ impl EchoError {
     ///
     pub fn meta(&self) -> &::aws_smithy_types::error::ErrorMetadata {
         match self {
+            Self::ValidationError(e) => ::aws_smithy_types::error::metadata::ProvideErrorMetadata::meta(e),
             Self::BadRequest(e) => ::aws_smithy_types::error::metadata::ProvideErrorMetadata::meta(e),
             Self::NotFound(e) => ::aws_smithy_types::error::metadata::ProvideErrorMetadata::meta(e),
+            Self::PayloadTooLarge(e) => ::aws_smithy_types::error::metadata::ProvideErrorMetadata::meta(e),
             Self::UnsupportedMediaType(e) => ::aws_smithy_types::error::metadata::ProvideErrorMetadata::meta(e),
-            Self::ClientError(e) => ::aws_smithy_types::error::metadata::ProvideErrorMetadata::meta(e),
             Self::InternalError(e) => ::aws_smithy_types::error::metadata::ProvideErrorMetadata::meta(e),
             Self::BadGateway(e) => ::aws_smithy_types::error::metadata::ProvideErrorMetadata::meta(e),
             Self::ServiceUnavailable(e) => ::aws_smithy_types::error::metadata::ProvideErrorMetadata::meta(e),
             Self::GatewayTimeout(e) => ::aws_smithy_types::error::metadata::ProvideErrorMetadata::meta(e),
-            Self::ServerError(e) => ::aws_smithy_types::error::metadata::ProvideErrorMetadata::meta(e),
+            Self::ForbiddenWord(e) => ::aws_smithy_types::error::metadata::ProvideErrorMetadata::meta(e),
+            Self::OutputTooLarge(e) => ::aws_smithy_types::error::metadata::ProvideErrorMetadata::meta(e),
+            Self::QuotaExceeded(e) => ::aws_smithy_types::error::metadata::ProvideErrorMetadata::meta(e),
             Self::Unhandled(e) => &e.meta,
         }
+    }
+    /// Returns `true` if the error kind is `EchoError::ValidationError`.
+    pub fn is_validation_error(&self) -> bool {
+        matches!(self, Self::ValidationError(_))
     }
     /// Returns `true` if the error kind is `EchoError::BadRequest`.
     pub fn is_bad_request(&self) -> bool {
@@ -694,13 +800,13 @@ impl EchoError {
     pub fn is_not_found(&self) -> bool {
         matches!(self, Self::NotFound(_))
     }
+    /// Returns `true` if the error kind is `EchoError::PayloadTooLarge`.
+    pub fn is_payload_too_large(&self) -> bool {
+        matches!(self, Self::PayloadTooLarge(_))
+    }
     /// Returns `true` if the error kind is `EchoError::UnsupportedMediaType`.
     pub fn is_unsupported_media_type(&self) -> bool {
         matches!(self, Self::UnsupportedMediaType(_))
-    }
-    /// Returns `true` if the error kind is `EchoError::ClientError`.
-    pub fn is_client_error(&self) -> bool {
-        matches!(self, Self::ClientError(_))
     }
     /// Returns `true` if the error kind is `EchoError::InternalError`.
     pub fn is_internal_error(&self) -> bool {
@@ -718,23 +824,34 @@ impl EchoError {
     pub fn is_gateway_timeout(&self) -> bool {
         matches!(self, Self::GatewayTimeout(_))
     }
-    /// Returns `true` if the error kind is `EchoError::ServerError`.
-    pub fn is_server_error(&self) -> bool {
-        matches!(self, Self::ServerError(_))
+    /// Returns `true` if the error kind is `EchoError::ForbiddenWord`.
+    pub fn is_forbidden_word(&self) -> bool {
+        matches!(self, Self::ForbiddenWord(_))
+    }
+    /// Returns `true` if the error kind is `EchoError::OutputTooLarge`.
+    pub fn is_output_too_large(&self) -> bool {
+        matches!(self, Self::OutputTooLarge(_))
+    }
+    /// Returns `true` if the error kind is `EchoError::QuotaExceeded`.
+    pub fn is_quota_exceeded(&self) -> bool {
+        matches!(self, Self::QuotaExceeded(_))
     }
 }
 impl ::std::error::Error for EchoError {
     fn source(&self) -> ::std::option::Option<&(dyn ::std::error::Error + 'static)> {
         match self {
+            Self::ValidationError(_inner) => ::std::option::Option::Some(_inner),
             Self::BadRequest(_inner) => ::std::option::Option::Some(_inner),
             Self::NotFound(_inner) => ::std::option::Option::Some(_inner),
+            Self::PayloadTooLarge(_inner) => ::std::option::Option::Some(_inner),
             Self::UnsupportedMediaType(_inner) => ::std::option::Option::Some(_inner),
-            Self::ClientError(_inner) => ::std::option::Option::Some(_inner),
             Self::InternalError(_inner) => ::std::option::Option::Some(_inner),
             Self::BadGateway(_inner) => ::std::option::Option::Some(_inner),
             Self::ServiceUnavailable(_inner) => ::std::option::Option::Some(_inner),
             Self::GatewayTimeout(_inner) => ::std::option::Option::Some(_inner),
-            Self::ServerError(_inner) => ::std::option::Option::Some(_inner),
+            Self::ForbiddenWord(_inner) => ::std::option::Option::Some(_inner),
+            Self::OutputTooLarge(_inner) => ::std::option::Option::Some(_inner),
+            Self::QuotaExceeded(_inner) => ::std::option::Option::Some(_inner),
             Self::Unhandled(_inner) => ::std::option::Option::Some(&*_inner.source),
         }
     }
@@ -742,15 +859,18 @@ impl ::std::error::Error for EchoError {
 impl ::std::fmt::Display for EchoError {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
         match self {
+            Self::ValidationError(_inner) => _inner.fmt(f),
             Self::BadRequest(_inner) => _inner.fmt(f),
             Self::NotFound(_inner) => _inner.fmt(f),
+            Self::PayloadTooLarge(_inner) => _inner.fmt(f),
             Self::UnsupportedMediaType(_inner) => _inner.fmt(f),
-            Self::ClientError(_inner) => _inner.fmt(f),
             Self::InternalError(_inner) => _inner.fmt(f),
             Self::BadGateway(_inner) => _inner.fmt(f),
             Self::ServiceUnavailable(_inner) => _inner.fmt(f),
             Self::GatewayTimeout(_inner) => _inner.fmt(f),
-            Self::ServerError(_inner) => _inner.fmt(f),
+            Self::ForbiddenWord(_inner) => _inner.fmt(f),
+            Self::OutputTooLarge(_inner) => _inner.fmt(f),
+            Self::QuotaExceeded(_inner) => _inner.fmt(f),
             Self::Unhandled(_inner) => {
                 if let ::std::option::Option::Some(code) = ::aws_smithy_types::error::metadata::ProvideErrorMetadata::code(self) {
                     write!(f, "unhandled error ({code})")
@@ -766,21 +886,28 @@ impl ::aws_smithy_types::retry::ProvideErrorKind for EchoError {
         ::aws_smithy_types::error::metadata::ProvideErrorMetadata::code(self)
     }
     fn retryable_error_kind(&self) -> ::std::option::Option<::aws_smithy_types::retry::ErrorKind> {
-        ::std::option::Option::None
+        match self {
+            Self::ServiceUnavailable(inner) => ::std::option::Option::Some(inner.retryable_error_kind()),
+            Self::QuotaExceeded(inner) => ::std::option::Option::Some(inner.retryable_error_kind()),
+            _ => ::std::option::Option::None,
+        }
     }
 }
 impl ::aws_smithy_types::error::metadata::ProvideErrorMetadata for EchoError {
     fn meta(&self) -> &::aws_smithy_types::error::ErrorMetadata {
         match self {
+            Self::ValidationError(_inner) => ::aws_smithy_types::error::metadata::ProvideErrorMetadata::meta(_inner),
             Self::BadRequest(_inner) => ::aws_smithy_types::error::metadata::ProvideErrorMetadata::meta(_inner),
             Self::NotFound(_inner) => ::aws_smithy_types::error::metadata::ProvideErrorMetadata::meta(_inner),
+            Self::PayloadTooLarge(_inner) => ::aws_smithy_types::error::metadata::ProvideErrorMetadata::meta(_inner),
             Self::UnsupportedMediaType(_inner) => ::aws_smithy_types::error::metadata::ProvideErrorMetadata::meta(_inner),
-            Self::ClientError(_inner) => ::aws_smithy_types::error::metadata::ProvideErrorMetadata::meta(_inner),
             Self::InternalError(_inner) => ::aws_smithy_types::error::metadata::ProvideErrorMetadata::meta(_inner),
             Self::BadGateway(_inner) => ::aws_smithy_types::error::metadata::ProvideErrorMetadata::meta(_inner),
             Self::ServiceUnavailable(_inner) => ::aws_smithy_types::error::metadata::ProvideErrorMetadata::meta(_inner),
             Self::GatewayTimeout(_inner) => ::aws_smithy_types::error::metadata::ProvideErrorMetadata::meta(_inner),
-            Self::ServerError(_inner) => ::aws_smithy_types::error::metadata::ProvideErrorMetadata::meta(_inner),
+            Self::ForbiddenWord(_inner) => ::aws_smithy_types::error::metadata::ProvideErrorMetadata::meta(_inner),
+            Self::OutputTooLarge(_inner) => ::aws_smithy_types::error::metadata::ProvideErrorMetadata::meta(_inner),
+            Self::QuotaExceeded(_inner) => ::aws_smithy_types::error::metadata::ProvideErrorMetadata::meta(_inner),
             Self::Unhandled(_inner) => &_inner.meta,
         }
     }

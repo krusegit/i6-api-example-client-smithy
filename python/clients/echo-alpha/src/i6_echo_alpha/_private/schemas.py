@@ -15,25 +15,44 @@ _sm = "smithy.api#required"
 _m = "message"
 _BR = "BadRequest"
 _cl = "client"
-_CE = "ClientError"
 _GT = "GatewayTimeout"
 _IE = "InternalError"
 _NF = "NotFound"
-_SE = "ServerError"
+_PTL = "PayloadTooLarge"
 _SU = "ServiceUnavailable"
+_smi = "smithy.api#retryable"
 _UMT = "UnsupportedMediaType"
+_VE = "ValidationError"
+_f = "field"
+_r = "reason"
 n1 = "i6.echo_alpha"
+_ES = "EchoStyle"
+_PLAIN = "PLAIN"
+_sV = "smithy.api#enumValue"
+_p = "plain"
+_SHOUT = "SHOUT"
+_sh = "shout"
+_WHISPER = "WHISPER"
+_w = "whisper"
 _EI = "EchoInput"
-_smi = "smithy.api#input"
-_r = "repeat"
-_smit = "smithy.api#default"
+_smit = "smithy.api#input"
+_re = "repeat"
+_smith = "smithy.api#default"
+_st = "style"
 _EO = "EchoOutput"
-_smith = "smithy.api#output"
-_re = "repeated"
+_smithy = "smithy.api#output"
+_rep = "repeated"
 _sb = "served_by"
 _i = "instance"
+_FW = "ForbiddenWord"
+_wo = "word"
+_OTL = "OutputTooLarge"
+_mc = "max_chars"
+_rc = "requested_chars"
+_QE = "QuotaExceeded"
+_ram = "retry_after_ms"
 _E = "Echo"
-_smithy = "smithy.api#http"
+_smithya = "smithy.api#http"
 _II = "InfoInput"
 _IO = "InfoOutput"
 _n = "name"
@@ -61,15 +80,6 @@ BAD_REQUEST: StaticSchema = (
     ((3, 1), (3, 1)),
 )
 
-CLIENT_ERROR: StaticSchema = (
-    18,
-    n0,
-    _CE,
-    {_s: _cl, _sE: 400},
-    (_c, _m),
-    ((3, 1), (3, 1)),
-)
-
 GATEWAY_TIMEOUT: StaticSchema = (
     18,
     n0,
@@ -90,11 +100,11 @@ INTERNAL_ERROR: StaticSchema = (
 
 NOT_FOUND: StaticSchema = (18, n0, _NF, {_s: _cl, _sE: 404}, (_c, _m), ((3, 1), (3, 1)))
 
-SERVER_ERROR: StaticSchema = (
+PAYLOAD_TOO_LARGE: StaticSchema = (
     18,
     n0,
-    _SE,
-    {_s: _se, _sE: 500},
+    _PTL,
+    {_s: _cl, _sE: 413},
     (_c, _m),
     ((3, 1), (3, 1)),
 )
@@ -103,7 +113,7 @@ SERVICE_UNAVAILABLE: StaticSchema = (
     18,
     n0,
     _SU,
-    {_s: _se, _sE: 503},
+    {_s: _se, _sE: 503, _smi: None},
     (_c, _m),
     ((3, 1), (3, 1)),
 )
@@ -117,22 +127,67 @@ UNSUPPORTED_MEDIA_TYPE: StaticSchema = (
     ((3, 1), (3, 1)),
 )
 
+VALIDATION_ERROR: StaticSchema = (
+    18,
+    n0,
+    _VE,
+    {_s: _cl, _sE: 400},
+    (_c, _m, _f, _r),
+    ((3, 1), (3, 1), (3, 1), (3, 1)),
+)
+
+ECHO_STYLE: StaticSchema = (
+    14,
+    n1,
+    _ES,
+    0,
+    (_PLAIN, _SHOUT, _WHISPER),
+    ((-1, {_sV: _p}), (-1, {_sV: _sh}), (-1, {_sV: _w})),
+)
+
 ECHO_INPUT: StaticSchema = (
     18,
     n1,
     _EI,
-    {_smi: None},
-    (_m, _r),
-    ((3, 1), (7, {_smit: 1})),
+    {_smit: None},
+    (_m, _re, _st),
+    ((3, 1), (7, {_smith: 1}), (ECHO_STYLE, {_smith: _p})),
 )
 
 ECHO_OUTPUT: StaticSchema = (
     18,
     n1,
     _EO,
-    {_smith: None},
-    (_m, _re, _sb, _i),
-    ((3, 1), (8, 1), (3, 1), (3, 1)),
+    {_smithy: None},
+    (_m, _rep, _st, _sb, _i),
+    ((3, 1), (8, 1), (ECHO_STYLE, 1), (3, 1), (3, 1)),
+)
+
+FORBIDDEN_WORD: StaticSchema = (
+    18,
+    n1,
+    _FW,
+    {_s: _cl, _sE: 422},
+    (_c, _m, _wo),
+    ((3, 1), (3, 1), (3, 1)),
+)
+
+OUTPUT_TOO_LARGE: StaticSchema = (
+    18,
+    n1,
+    _OTL,
+    {_s: _cl, _sE: 422},
+    (_c, _m, _mc, _rc),
+    ((3, 1), (3, 1), (8, 1), (8, 1)),
+)
+
+QUOTA_EXCEEDED: StaticSchema = (
+    18,
+    n1,
+    _QE,
+    {_s: _cl, _sE: 429, _smi: None},
+    (_c, _m, _ram),
+    ((3, 1), (3, 1), (8, 1)),
 )
 
 ECHO: StaticOperationSchema = (
@@ -140,32 +195,35 @@ ECHO: StaticOperationSchema = (
     n1,
     _E,
     {
-        _smithy: MappingProxyType(
+        _smithya: MappingProxyType(
             {"method": "POST", "uri": "/echo-alpha/echo", "code": 200}
         )
     },
     ECHO_INPUT,
     ECHO_OUTPUT,
     (
+        VALIDATION_ERROR,
         BAD_REQUEST,
         NOT_FOUND,
+        PAYLOAD_TOO_LARGE,
         UNSUPPORTED_MEDIA_TYPE,
-        CLIENT_ERROR,
         INTERNAL_ERROR,
         BAD_GATEWAY,
         SERVICE_UNAVAILABLE,
         GATEWAY_TIMEOUT,
-        SERVER_ERROR,
+        FORBIDDEN_WORD,
+        OUTPUT_TOO_LARGE,
+        QUOTA_EXCEEDED,
     ),
 )
 
-INFO_INPUT: StaticSchema = (18, n1, _II, {_smi: None})
+INFO_INPUT: StaticSchema = (18, n1, _II, {_smit: None})
 
 INFO_OUTPUT: StaticSchema = (
     18,
     n1,
     _IO,
-    {_smith: None},
+    {_smithy: None},
     (_n, _v, _i, _um),
     ((3, 1), (3, 1), (3, 1), (8, 1)),
 )
@@ -175,22 +233,18 @@ INFO: StaticOperationSchema = (
     n1,
     _I,
     {
-        _smithy: MappingProxyType(
+        _smithya: MappingProxyType(
             {"method": "GET", "uri": "/echo-alpha/info", "code": 200}
         )
     },
     INFO_INPUT,
     INFO_OUTPUT,
-    (
-        BAD_REQUEST,
-        NOT_FOUND,
-        CLIENT_ERROR,
-        INTERNAL_ERROR,
-        BAD_GATEWAY,
-        SERVICE_UNAVAILABLE,
-        GATEWAY_TIMEOUT,
-        SERVER_ERROR,
-    ),
+    (NOT_FOUND, INTERNAL_ERROR, BAD_GATEWAY, SERVICE_UNAVAILABLE, GATEWAY_TIMEOUT),
 )
 
-ECHO_ALPHA: StaticSchema = (21, n1, _EA, {_aJ: MappingProxyType({"http": ("h2c",)})})
+ECHO_ALPHA: StaticSchema = (
+    21,
+    n1,
+    _EA,
+    {_aJ: MappingProxyType({"http": ("h2", "http/1.1")})},
+)

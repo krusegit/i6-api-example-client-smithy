@@ -11,10 +11,16 @@ static ECHOINPUT_MEMBER_REPEAT: ::aws_smithy_schema::Schema<'static> = ::aws_smi
     "repeat",
     1,
 );
+static ECHOINPUT_MEMBER_STYLE: ::aws_smithy_schema::Schema<'static> = ::aws_smithy_schema::Schema::new_member(
+    ::aws_smithy_schema::ShapeId::from_parts("i6.echo_alpha.synthetic#EchoInput$style", "i6.echo_alpha.synthetic", "EchoInput"),
+    ::aws_smithy_schema::ShapeType::String,
+    "style",
+    2,
+);
 static ECHOINPUT_SCHEMA: ::aws_smithy_schema::Schema<'static> = ::aws_smithy_schema::Schema::new_struct(
     ::aws_smithy_schema::ShapeId::from_parts("i6.echo_alpha.synthetic#EchoInput", "i6.echo_alpha.synthetic", "EchoInput"),
     ::aws_smithy_schema::ShapeType::Structure,
-    &[&ECHOINPUT_MEMBER_MESSAGE, &ECHOINPUT_MEMBER_REPEAT],
+    &[&ECHOINPUT_MEMBER_MESSAGE, &ECHOINPUT_MEMBER_REPEAT, &ECHOINPUT_MEMBER_STYLE],
 )
 .with_http(aws_smithy_schema::traits::HttpTrait::new("POST", "/echo-alpha/echo", None))
 .with_payload_hint(::aws_smithy_schema::PayloadHint::NoStructPayload)
@@ -38,6 +44,9 @@ impl ::aws_smithy_schema::serde::SerializableStruct for crate::operation::echo::
         }
         if let Some(ref val) = self.repeat {
             ser.write_integer(&ECHOINPUT_MEMBER_REPEAT, *val)?;
+        }
+        if let Some(ref val) = self.style {
+            ser.write_string(&ECHOINPUT_MEMBER_STYLE, val.as_str())?;
         }
         Ok(())
     }
@@ -68,6 +77,13 @@ impl crate::operation::echo::builders::EchoInputBuilder {
                         deser.read_null()?;
                     } else {
                         self.repeat = Some(deser.read_integer(member)?);
+                    }
+                }
+                Some(2) => {
+                    if deser.is_null() {
+                        deser.read_null()?;
+                    } else {
+                        self.style = Some(crate::types::EchoStyle::from(deser.read_string(member)?.as_str()));
                     }
                 }
                 _ => {}

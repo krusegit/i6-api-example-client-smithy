@@ -4,19 +4,25 @@
 #[non_exhaustive]
 #[derive(::std::clone::Clone, ::std::cmp::PartialEq, ::std::fmt::Debug)]
 pub struct EchoInput {
-    /// Text to echo, at most 10000 characters.
+    /// Text to echo, at most 10000 characters. Exactly `trigger:quota` fails with `QuotaExceeded`; the words `forbidden`, `secret` and `classified` (any case) fail with `ForbiddenWord`.
     pub message: ::std::option::Option<::std::string::String>,
-    /// How many times to repeat the message.
+    /// How many times to repeat the message. The output must not exceed 100000 characters (`OutputTooLarge`).
     pub repeat: ::std::option::Option<i32>,
+    /// How the message is transformed before it is repeated.
+    pub style: ::std::option::Option<crate::types::EchoStyle>,
 }
 impl EchoInput {
-    /// Text to echo, at most 10000 characters.
+    /// Text to echo, at most 10000 characters. Exactly `trigger:quota` fails with `QuotaExceeded`; the words `forbidden`, `secret` and `classified` (any case) fail with `ForbiddenWord`.
     pub fn message(&self) -> ::std::option::Option<&str> {
         self.message.as_deref()
     }
-    /// How many times to repeat the message.
+    /// How many times to repeat the message. The output must not exceed 100000 characters (`OutputTooLarge`).
     pub fn repeat(&self) -> ::std::option::Option<i32> {
         self.repeat
+    }
+    /// How the message is transformed before it is repeated.
+    pub fn style(&self) -> ::std::option::Option<&crate::types::EchoStyle> {
+        self.style.as_ref()
     }
 }
 impl EchoInput {
@@ -32,42 +38,58 @@ impl EchoInput {
 pub struct EchoInputBuilder {
     pub(crate) message: ::std::option::Option<::std::string::String>,
     pub(crate) repeat: ::std::option::Option<i32>,
+    pub(crate) style: ::std::option::Option<crate::types::EchoStyle>,
 }
 impl EchoInputBuilder {
-    /// Text to echo, at most 10000 characters.
+    /// Text to echo, at most 10000 characters. Exactly `trigger:quota` fails with `QuotaExceeded`; the words `forbidden`, `secret` and `classified` (any case) fail with `ForbiddenWord`.
     /// This field is required.
     pub fn message(mut self, input: impl ::std::convert::Into<::std::string::String>) -> Self {
         self.message = ::std::option::Option::Some(input.into());
         self
     }
-    /// Text to echo, at most 10000 characters.
+    /// Text to echo, at most 10000 characters. Exactly `trigger:quota` fails with `QuotaExceeded`; the words `forbidden`, `secret` and `classified` (any case) fail with `ForbiddenWord`.
     pub fn set_message(mut self, input: ::std::option::Option<::std::string::String>) -> Self {
         self.message = input;
         self
     }
-    /// Text to echo, at most 10000 characters.
+    /// Text to echo, at most 10000 characters. Exactly `trigger:quota` fails with `QuotaExceeded`; the words `forbidden`, `secret` and `classified` (any case) fail with `ForbiddenWord`.
     pub fn get_message(&self) -> &::std::option::Option<::std::string::String> {
         &self.message
     }
-    /// How many times to repeat the message.
+    /// How many times to repeat the message. The output must not exceed 100000 characters (`OutputTooLarge`).
     pub fn repeat(mut self, input: i32) -> Self {
         self.repeat = ::std::option::Option::Some(input);
         self
     }
-    /// How many times to repeat the message.
+    /// How many times to repeat the message. The output must not exceed 100000 characters (`OutputTooLarge`).
     pub fn set_repeat(mut self, input: ::std::option::Option<i32>) -> Self {
         self.repeat = input;
         self
     }
-    /// How many times to repeat the message.
+    /// How many times to repeat the message. The output must not exceed 100000 characters (`OutputTooLarge`).
     pub fn get_repeat(&self) -> &::std::option::Option<i32> {
         &self.repeat
+    }
+    /// How the message is transformed before it is repeated.
+    pub fn style(mut self, input: crate::types::EchoStyle) -> Self {
+        self.style = ::std::option::Option::Some(input);
+        self
+    }
+    /// How the message is transformed before it is repeated.
+    pub fn set_style(mut self, input: ::std::option::Option<crate::types::EchoStyle>) -> Self {
+        self.style = input;
+        self
+    }
+    /// How the message is transformed before it is repeated.
+    pub fn get_style(&self) -> &::std::option::Option<crate::types::EchoStyle> {
+        &self.style
     }
     /// Consumes the builder and constructs a [`EchoInput`](crate::operation::echo::EchoInput).
     pub fn build(self) -> ::std::result::Result<crate::operation::echo::EchoInput, ::aws_smithy_types::error::operation::BuildError> {
         ::std::result::Result::Ok(crate::operation::echo::EchoInput {
             message: self.message,
             repeat: self.repeat,
+            style: self.style,
         })
     }
 }

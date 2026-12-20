@@ -22,40 +22,71 @@ _registry = ModelRegistry(
     index={
         "BadGateway": "BAD_GATEWAY",
         "BadRequest": "BAD_REQUEST",
-        "ClientError": "CLIENT_ERROR",
         "GatewayTimeout": "GATEWAY_TIMEOUT",
         "InternalError": "INTERNAL_ERROR",
         "NotFound": "NOT_FOUND",
-        "ServerError": "SERVER_ERROR",
+        "PayloadTooLarge": "PAYLOAD_TOO_LARGE",
         "ServiceUnavailable": "SERVICE_UNAVAILABLE",
         "UnsupportedMediaType": "UNSUPPORTED_MEDIA_TYPE",
+        "ValidationError": "VALIDATION_ERROR",
+        "AppliedStep": "APPLIED_STEP",
+        "Case": "CASE",
+        "CaseStyle": "CASE_STYLE",
+        "EmptyPattern": "EMPTY_PATTERN",
         "InfoInput": "INFO_INPUT",
         "InfoOutput": "INFO_OUTPUT",
+        "Replace": "REPLACE",
+        "ResultTooLarge": "RESULT_TOO_LARGE",
         "ReverseInput": "REVERSE_INPUT",
         "ReverseOutput": "REVERSE_OUTPUT",
+        "ReverseStruct": "REVERSE_STRUCT",
+        "StepKind": "STEP_KIND",
+        "TooManySteps": "TOO_MANY_STEPS",
+        "TransformInput": "TRANSFORM_INPUT",
+        "TransformOutput": "TRANSFORM_OUTPUT",
+        "TransformUnion": "TRANSFORM_UNION",
+        "TransformUnionReverse": "TRANSFORM_UNION",
+        "TransformUnionCase": "TRANSFORM_UNION",
+        "TransformUnionReplace": "TRANSFORM_UNION",
+        "TransformUnionTruncate": "TRANSFORM_UNION",
+        "TransformUnionUnknown": "TRANSFORM_UNION",
+        "Truncate": "TRUNCATE",
     },
     shape_names=frozenset(
         {
+            "AppliedStep",
             "BadGateway",
             "BadRequest",
-            "ClientError",
+            "Case",
+            "CaseStyle",
+            "EmptyPattern",
             "GatewayTimeout",
             "InfoInput",
             "InfoOutput",
             "InternalError",
             "NotFound",
+            "PayloadTooLarge",
+            "Replace",
+            "ResultTooLarge",
             "ReverseInput",
             "ReverseOutput",
-            "ServerError",
+            "ReverseStruct",
             "ServiceUnavailable",
+            "StepKind",
+            "TooManySteps",
+            "TransformInput",
+            "TransformOutput",
+            "TransformUnion",
+            "Truncate",
             "UnsupportedMediaType",
+            "ValidationError",
         }
     ),
     service_error="ServiceError",
 )
 
 _operation_data = {}
-_operation_names = ("INFO", "REVERSE")
+_operation_names = ("INFO", "REVERSE", "TRANSFORM")
 for _operation_name in _operation_names:
     globals().pop(_operation_name, None)
 
@@ -83,14 +114,11 @@ def __dir__():
 _operation_data["INFO"] = (
     "INFO",
     (
-        "i6#BadRequest",
         "i6#NotFound",
-        "i6#ClientError",
         "i6#InternalError",
         "i6#BadGateway",
         "i6#ServiceUnavailable",
         "i6#GatewayTimeout",
-        "i6#ServerError",
     ),
     ("smithy.api#noAuth",),
 )
@@ -98,15 +126,34 @@ _operation_data["INFO"] = (
 _operation_data["REVERSE"] = (
     "REVERSE",
     (
+        "i6#ValidationError",
         "i6#BadRequest",
         "i6#NotFound",
+        "i6#PayloadTooLarge",
         "i6#UnsupportedMediaType",
-        "i6#ClientError",
         "i6#InternalError",
         "i6#BadGateway",
         "i6#ServiceUnavailable",
         "i6#GatewayTimeout",
-        "i6#ServerError",
+    ),
+    ("smithy.api#noAuth",),
+)
+
+_operation_data["TRANSFORM"] = (
+    "TRANSFORM",
+    (
+        "i6#ValidationError",
+        "i6#BadRequest",
+        "i6#NotFound",
+        "i6#PayloadTooLarge",
+        "i6#UnsupportedMediaType",
+        "i6#InternalError",
+        "i6#BadGateway",
+        "i6#ServiceUnavailable",
+        "i6#GatewayTimeout",
+        "i6.echo_beta#TooManySteps",
+        "i6.echo_beta#EmptyPattern",
+        "i6.echo_beta#ResultTooLarge",
     ),
     ("smithy.api#noAuth",),
 )

@@ -15,37 +15,87 @@ _sm = "smithy.api#required"
 _m = "message"
 _BR = "BadRequest"
 _cl = "client"
-_CE = "ClientError"
 _GT = "GatewayTimeout"
 _IE = "InternalError"
 _NF = "NotFound"
-_SE = "ServerError"
+_PTL = "PayloadTooLarge"
 _SU = "ServiceUnavailable"
+_smi = "smithy.api#retryable"
 _UMT = "UnsupportedMediaType"
+_VE = "ValidationError"
+_f = "field"
+_r = "reason"
 n1 = "i6.echo_beta"
+_SK = "StepKind"
+_REVERSE = "REVERSE"
+_sV = "smithy.api#enumValue"
+_re = "reverse"
+_CASE = "CASE"
+_ca = "case"
+_REPLACE = "REPLACE"
+_rep = "replace"
+_TRUNCATE = "TRUNCATE"
+_t = "truncate"
+_CS = "CaseStyle"
+_UPPER = "UPPER"
+_u = "upper"
+_LOWER = "LOWER"
+_l = "lower"
+_TITLE = "TITLE"
+_ti = "title"
+_C = "Case"
+_st = "style"
+_R = "Replace"
+_fr = "from"
+_to = "to"
+_RS = "ReverseStruct"
+_T = "Truncate"
+_mc = "max_chars"
+_TU = "TransformUnion"
+_AS = "AppliedStep"
+_si = "step_index"
+_k = "kind"
+_ste = "step"
+_o = "output"
 _II = "InfoInput"
-_smi = "smithy.api#input"
+_smit = "smithy.api#input"
 _IO = "InfoOutput"
-_smit = "smithy.api#output"
+_smith = "smithy.api#output"
 _n = "name"
 _v = "version"
 _i = "instance"
 _um = "uptime_ms"
 _I = "Info"
-_smith = "smithy.api#http"
+_smithy = "smithy.api#http"
 _RITL = "ReverseInputTagsList"
 _me = "member"
 _RI = "ReverseInput"
-_t = "text"
+_te = "text"
 _ta = "tags"
-_u = "uppercase"
-_smithy = "smithy.api#default"
+_up = "uppercase"
+_smithya = "smithy.api#default"
 _ROTL = "ReverseOutputTagsList"
 _RO = "ReverseOutput"
-_r = "reversed"
+_rev = "reversed"
 _cc = "char_count"
 _sb = "served_by"
-_R = "Reverse"
+_Re = "Reverse"
+_EP = "EmptyPattern"
+_RTL = "ResultTooLarge"
+_TMS = "TooManySteps"
+_ma = "max"
+_TISL = "TransformInputStepsList"
+_TI = "TransformInput"
+_step = "steps"
+_TOAL = "TransformOutputAppliedList"
+_TOSM = "TransformOutputStatsMap"
+_ke = "key"
+_va = "value"
+_TO = "TransformOutput"
+_res = "result"
+_a = "applied"
+_sta = "stats"
+_Tr = "Transform"
 _EB = "EchoBeta"
 _aJ = "aws.protocols#restJson1"
 
@@ -62,15 +112,6 @@ BAD_REQUEST: StaticSchema = (
     18,
     n0,
     _BR,
-    {_s: _cl, _sE: 400},
-    (_c, _m),
-    ((3, 1), (3, 1)),
-)
-
-CLIENT_ERROR: StaticSchema = (
-    18,
-    n0,
-    _CE,
     {_s: _cl, _sE: 400},
     (_c, _m),
     ((3, 1), (3, 1)),
@@ -96,11 +137,11 @@ INTERNAL_ERROR: StaticSchema = (
 
 NOT_FOUND: StaticSchema = (18, n0, _NF, {_s: _cl, _sE: 404}, (_c, _m), ((3, 1), (3, 1)))
 
-SERVER_ERROR: StaticSchema = (
+PAYLOAD_TOO_LARGE: StaticSchema = (
     18,
     n0,
-    _SE,
-    {_s: _se, _sE: 500},
+    _PTL,
+    {_s: _cl, _sE: 413},
     (_c, _m),
     ((3, 1), (3, 1)),
 )
@@ -109,7 +150,7 @@ SERVICE_UNAVAILABLE: StaticSchema = (
     18,
     n0,
     _SU,
-    {_s: _se, _sE: 503},
+    {_s: _se, _sE: 503, _smi: None},
     (_c, _m),
     ((3, 1), (3, 1)),
 )
@@ -123,13 +164,66 @@ UNSUPPORTED_MEDIA_TYPE: StaticSchema = (
     ((3, 1), (3, 1)),
 )
 
-INFO_INPUT: StaticSchema = (18, n1, _II, {_smi: None})
+VALIDATION_ERROR: StaticSchema = (
+    18,
+    n0,
+    _VE,
+    {_s: _cl, _sE: 400},
+    (_c, _m, _f, _r),
+    ((3, 1), (3, 1), (3, 1), (3, 1)),
+)
+
+STEP_KIND: StaticSchema = (
+    14,
+    n1,
+    _SK,
+    0,
+    (_REVERSE, _CASE, _REPLACE, _TRUNCATE),
+    ((-1, {_sV: _re}), (-1, {_sV: _ca}), (-1, {_sV: _rep}), (-1, {_sV: _t})),
+)
+
+CASE_STYLE: StaticSchema = (
+    14,
+    n1,
+    _CS,
+    0,
+    (_UPPER, _LOWER, _TITLE),
+    ((-1, {_sV: _u}), (-1, {_sV: _l}), (-1, {_sV: _ti})),
+)
+
+CASE: StaticSchema = (18, n1, _C, 0, (_st,), ((CASE_STYLE, 1),))
+
+REPLACE: StaticSchema = (18, n1, _R, 0, (_fr, _to), ((3, 1), (3, 1)))
+
+REVERSE_STRUCT: StaticSchema = (18, n1, _RS, 0)
+
+TRUNCATE: StaticSchema = (18, n1, _T, 0, (_mc,), ((8, 1),))
+
+TRANSFORM_UNION: StaticSchema = (
+    19,
+    n1,
+    _TU,
+    0,
+    (_re, _ca, _rep, _t),
+    ((REVERSE_STRUCT, 0), (CASE, 0), (REPLACE, 0), (TRUNCATE, 0)),
+)
+
+APPLIED_STEP: StaticSchema = (
+    18,
+    n1,
+    _AS,
+    0,
+    (_si, _k, _ste, _o),
+    ((8, 1), (STEP_KIND, 1), (TRANSFORM_UNION, 1), (3, 1)),
+)
+
+INFO_INPUT: StaticSchema = (18, n1, _II, {_smit: None})
 
 INFO_OUTPUT: StaticSchema = (
     18,
     n1,
     _IO,
-    {_smit: None},
+    {_smith: None},
     (_n, _v, _i, _um),
     ((3, 1), (3, 1), (3, 1), (8, 1)),
 )
@@ -139,22 +233,13 @@ INFO: StaticOperationSchema = (
     n1,
     _I,
     {
-        _smith: MappingProxyType(
+        _smithy: MappingProxyType(
             {"method": "GET", "uri": "/echo-beta/info", "code": 200}
         )
     },
     INFO_INPUT,
     INFO_OUTPUT,
-    (
-        BAD_REQUEST,
-        NOT_FOUND,
-        CLIENT_ERROR,
-        INTERNAL_ERROR,
-        BAD_GATEWAY,
-        SERVICE_UNAVAILABLE,
-        GATEWAY_TIMEOUT,
-        SERVER_ERROR,
-    ),
+    (NOT_FOUND, INTERNAL_ERROR, BAD_GATEWAY, SERVICE_UNAVAILABLE, GATEWAY_TIMEOUT),
 )
 
 REVERSE_INPUT_TAGS_LIST: StaticSchema = (16, n1, _RITL, 0, (_me,), ((3, 0),))
@@ -163,9 +248,9 @@ REVERSE_INPUT: StaticSchema = (
     18,
     n1,
     _RI,
-    {_smi: None},
-    (_t, _ta, _u),
-    ((3, 1), (REVERSE_INPUT_TAGS_LIST, 1), (2, {_smithy: False})),
+    {_smit: None},
+    (_te, _ta, _up),
+    ((3, 1), (REVERSE_INPUT_TAGS_LIST, 1), (2, {_smithya: False})),
 )
 
 REVERSE_OUTPUT_TAGS_LIST: StaticSchema = (16, n1, _ROTL, 0, (_me,), ((3, 0),))
@@ -174,33 +259,143 @@ REVERSE_OUTPUT: StaticSchema = (
     18,
     n1,
     _RO,
-    {_smit: None},
-    (_r, _ta, _cc, _sb, _i),
+    {_smith: None},
+    (_rev, _ta, _cc, _sb, _i),
     ((3, 1), (REVERSE_OUTPUT_TAGS_LIST, 1), (8, 1), (3, 1), (3, 1)),
 )
 
 REVERSE: StaticOperationSchema = (
     23,
     n1,
-    _R,
+    _Re,
     {
-        _smith: MappingProxyType(
+        _smithy: MappingProxyType(
             {"method": "POST", "uri": "/echo-beta/reverse", "code": 200}
         )
     },
     REVERSE_INPUT,
     REVERSE_OUTPUT,
     (
+        VALIDATION_ERROR,
         BAD_REQUEST,
         NOT_FOUND,
+        PAYLOAD_TOO_LARGE,
         UNSUPPORTED_MEDIA_TYPE,
-        CLIENT_ERROR,
         INTERNAL_ERROR,
         BAD_GATEWAY,
         SERVICE_UNAVAILABLE,
         GATEWAY_TIMEOUT,
-        SERVER_ERROR,
     ),
 )
 
-ECHO_BETA: StaticSchema = (21, n1, _EB, {_aJ: MappingProxyType({"http": ("h2c",)})})
+EMPTY_PATTERN: StaticSchema = (
+    18,
+    n1,
+    _EP,
+    {_s: _cl, _sE: 422},
+    (_c, _m, _si),
+    ((3, 1), (3, 1), (8, 1)),
+)
+
+RESULT_TOO_LARGE: StaticSchema = (
+    18,
+    n1,
+    _RTL,
+    {_s: _cl, _sE: 422},
+    (_c, _m, _si, _mc),
+    ((3, 1), (3, 1), (8, 1), (8, 1)),
+)
+
+TOO_MANY_STEPS: StaticSchema = (
+    18,
+    n1,
+    _TMS,
+    {_s: _cl, _sE: 400},
+    (_c, _m, _ma),
+    ((3, 1), (3, 1), (8, 1)),
+)
+
+TRANSFORM_INPUT_STEPS_LIST: StaticSchema = (
+    16,
+    n1,
+    _TISL,
+    0,
+    (_me,),
+    ((TRANSFORM_UNION, 0),),
+)
+
+TRANSFORM_INPUT: StaticSchema = (
+    18,
+    n1,
+    _TI,
+    {_smit: None},
+    (_te, _step),
+    ((3, 1), (TRANSFORM_INPUT_STEPS_LIST, 1)),
+)
+
+TRANSFORM_OUTPUT_APPLIED_LIST: StaticSchema = (
+    16,
+    n1,
+    _TOAL,
+    0,
+    (_me,),
+    ((APPLIED_STEP, 0),),
+)
+
+TRANSFORM_OUTPUT_STATS_MAP: StaticSchema = (
+    17,
+    n1,
+    _TOSM,
+    0,
+    (_ke, _va),
+    ((3, 0), (8, 0)),
+)
+
+TRANSFORM_OUTPUT: StaticSchema = (
+    18,
+    n1,
+    _TO,
+    {_smith: None},
+    (_res, _a, _sta, _sb, _i),
+    (
+        (3, 1),
+        (TRANSFORM_OUTPUT_APPLIED_LIST, 1),
+        (TRANSFORM_OUTPUT_STATS_MAP, 1),
+        (3, 1),
+        (3, 1),
+    ),
+)
+
+TRANSFORM: StaticOperationSchema = (
+    23,
+    n1,
+    _Tr,
+    {
+        _smithy: MappingProxyType(
+            {"method": "POST", "uri": "/echo-beta/transform", "code": 200}
+        )
+    },
+    TRANSFORM_INPUT,
+    TRANSFORM_OUTPUT,
+    (
+        VALIDATION_ERROR,
+        BAD_REQUEST,
+        NOT_FOUND,
+        PAYLOAD_TOO_LARGE,
+        UNSUPPORTED_MEDIA_TYPE,
+        INTERNAL_ERROR,
+        BAD_GATEWAY,
+        SERVICE_UNAVAILABLE,
+        GATEWAY_TIMEOUT,
+        TOO_MANY_STEPS,
+        EMPTY_PATTERN,
+        RESULT_TOO_LARGE,
+    ),
+)
+
+ECHO_BETA: StaticSchema = (
+    21,
+    n1,
+    _EB,
+    {_aJ: MappingProxyType({"http": ("h2", "http/1.1")})},
+)

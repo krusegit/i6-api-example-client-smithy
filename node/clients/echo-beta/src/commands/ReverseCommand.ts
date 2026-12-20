@@ -61,32 +61,34 @@ export interface ReverseCommandOutput extends ReverseOutput, __MetadataBearer {}
  * @see {@link ReverseCommandOutput} for command's `response` shape.
  * @see {@link EchoBetaClientResolvedConfig | config} for EchoBetaClient's `config` shape.
  *
+ * @throws {@link ValidationError} (client fault)
+ *  The request body is valid JSON but violates the operation's types or
+ * constraints: a wrong type, a missing or unknown field, an unknown enum
+ * value or union variant, or a violated field rule.
+ *
  * @throws {@link BadRequest} (client fault)
- *  400: the request is invalid (malformed JSON, wrong types, violated constraints, bad target).
+ *  The request is malformed: the body is not valid JSON, or the target is invalid.
  *
  * @throws {@link NotFound} (client fault)
- *  404: the addressed resource or operation does not exist.
+ *  The addressed API, route or operation does not exist.
+ *
+ * @throws {@link PayloadTooLarge} (client fault)
+ *  The request body exceeds the size limit.
  *
  * @throws {@link UnsupportedMediaType} (client fault)
- *  415: the request body is not `application/json`.
- *
- * @throws {@link ClientError} (client fault)
- *  Any other 4xx status chosen by the API (e.g. 409); the response's status is the actual one.
+ *  The request body is not `application/json`.
  *
  * @throws {@link InternalError} (server fault)
- *  500: unexpected failure in the API.
+ *  Unexpected failure in the API.
  *
  * @throws {@link BadGateway} (server fault)
- *  502: the proxy could not reach the API or got an invalid response.
+ *  The proxy could not reach the API or got an invalid response from it.
  *
  * @throws {@link ServiceUnavailable} (server fault)
- *  503: no healthy instance of the API, or the proxy is overloaded.
+ *  No healthy instance of the API, or the proxy is overloaded; retry later.
  *
  * @throws {@link GatewayTimeout} (server fault)
- *  504: the API did not answer in time.
- *
- * @throws {@link ServerError} (server fault)
- *  Any other 5xx status chosen by the API; the response's status is the actual one.
+ *  The API did not answer in time.
  *
  * @throws {@link EchoBetaServiceException}
  * <p>Base exception class for all service exceptions from EchoBeta service.</p>

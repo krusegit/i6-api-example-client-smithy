@@ -25,7 +25,12 @@ export interface EchoCommandOutput extends EchoOutput, __MetadataBearer {}
 /**
  * Echo a message
  *
- * Returns `message` concatenated `repeat` times (no separator).
+ * Returns `message` transformed by `style` (`plain`: unchanged, `shout`: uppercase, `whisper`: lowercase) and then concatenated `repeat` times (no separator).
+ *
+ * Errors, checked in this order:
+ * - `QuotaExceeded` (429, retryable): `message` is exactly `trigger:quota`; `retry_after_ms` is 1000.
+ * - `ForbiddenWord` (422): a word of `message` (split on non-alphanumeric characters, compared case-insensitively) is `forbidden`, `secret` or `classified`; `word` is that entry.
+ * - `OutputTooLarge` (422): the output would be longer than 100000 characters (`requested_chars` = characters of the styled message times `repeat`).
  * @example
  * Use a bare-bones client and the command you need to make an API call.
  * ```javascript
@@ -37,12 +42,14 @@ export interface EchoCommandOutput extends EchoOutput, __MetadataBearer {}
  * const input = { // EchoInput
  *   message: "STRING_VALUE", // required
  *   repeat: Number("int"),
+ *   style: "plain" || "shout" || "whisper",
  * };
  * const command = new EchoCommand(input);
  * const response = await client.send(command);
  * // { // EchoOutput
  * //   message: "STRING_VALUE", // required
  * //   repeated: Number("long"), // required
+ * //   style: "plain" || "shout" || "whisper", // required
  * //   served_by: "STRING_VALUE", // required
  * //   instance: "STRING_VALUE", // required
  * // };
@@ -55,32 +62,46 @@ export interface EchoCommandOutput extends EchoOutput, __MetadataBearer {}
  * @see {@link EchoCommandOutput} for command's `response` shape.
  * @see {@link EchoAlphaClientResolvedConfig | config} for EchoAlphaClient's `config` shape.
  *
+ * @throws {@link ValidationError} (client fault)
+ *  The request body is valid JSON but violates the operation's types or
+ * constraints: a wrong type, a missing or unknown field, an unknown enum
+ * value or union variant, or a violated field rule.
+ *
  * @throws {@link BadRequest} (client fault)
- *  400: the request is invalid (malformed JSON, wrong types, violated constraints, bad target).
+ *  The request is malformed: the body is not valid JSON, or the target is invalid.
  *
  * @throws {@link NotFound} (client fault)
- *  404: the addressed resource or operation does not exist.
+ *  The addressed API, route or operation does not exist.
+ *
+ * @throws {@link PayloadTooLarge} (client fault)
+ *  The request body exceeds the size limit.
  *
  * @throws {@link UnsupportedMediaType} (client fault)
- *  415: the request body is not `application/json`.
- *
- * @throws {@link ClientError} (client fault)
- *  Any other 4xx status chosen by the API (e.g. 409); the response's status is the actual one.
+ *  The request body is not `application/json`.
  *
  * @throws {@link InternalError} (server fault)
- *  500: unexpected failure in the API.
+ *  Unexpected failure in the API.
  *
  * @throws {@link BadGateway} (server fault)
- *  502: the proxy could not reach the API or got an invalid response.
+ *  The proxy could not reach the API or got an invalid response from it.
  *
  * @throws {@link ServiceUnavailable} (server fault)
- *  503: no healthy instance of the API, or the proxy is overloaded.
+ *  No healthy instance of the API, or the proxy is overloaded; retry later.
  *
  * @throws {@link GatewayTimeout} (server fault)
- *  504: the API did not answer in time.
+ *  The API did not answer in time.
  *
- * @throws {@link ServerError} (server fault)
- *  Any other 5xx status chosen by the API; the response's status is the actual one.
+ * @throws {@link ForbiddenWord} (client fault)
+ *  The message contains a forbidden word (`forbidden`, `secret` or
+ * `classified`, compared case-insensitively on words split at
+ * non-alphanumeric characters).
+ *
+ * @throws {@link OutputTooLarge} (client fault)
+ *  The output would be longer than 100000 characters.
+ *
+ * @throws {@link QuotaExceeded} (client fault)
+ *  The echo quota is exhausted: sent when the message is exactly
+ * `trigger:quota` (a deterministic demo trigger). Retry after `retry_after_ms`.
  *
  * @throws {@link EchoAlphaServiceException}
  * <p>Base exception class for all service exceptions from EchoAlpha service.</p>

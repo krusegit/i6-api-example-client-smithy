@@ -11,17 +11,23 @@ static ECHOOUTPUT_MEMBER_REPEATED: ::aws_smithy_schema::Schema<'static> = ::aws_
     "repeated",
     1,
 );
+static ECHOOUTPUT_MEMBER_STYLE: ::aws_smithy_schema::Schema<'static> = ::aws_smithy_schema::Schema::new_member(
+    ::aws_smithy_schema::ShapeId::from_parts("i6.echo_alpha.synthetic#EchoOutput$style", "i6.echo_alpha.synthetic", "EchoOutput"),
+    ::aws_smithy_schema::ShapeType::String,
+    "style",
+    2,
+);
 static ECHOOUTPUT_MEMBER_SERVED_BY: ::aws_smithy_schema::Schema<'static> = ::aws_smithy_schema::Schema::new_member(
     ::aws_smithy_schema::ShapeId::from_parts("i6.echo_alpha.synthetic#EchoOutput$served_by", "i6.echo_alpha.synthetic", "EchoOutput"),
     ::aws_smithy_schema::ShapeType::String,
     "served_by",
-    2,
+    3,
 );
 static ECHOOUTPUT_MEMBER_INSTANCE: ::aws_smithy_schema::Schema<'static> = ::aws_smithy_schema::Schema::new_member(
     ::aws_smithy_schema::ShapeId::from_parts("i6.echo_alpha.synthetic#EchoOutput$instance", "i6.echo_alpha.synthetic", "EchoOutput"),
     ::aws_smithy_schema::ShapeType::String,
     "instance",
-    3,
+    4,
 );
 static ECHOOUTPUT_SCHEMA: ::aws_smithy_schema::Schema<'static> = ::aws_smithy_schema::Schema::new_struct(
     ::aws_smithy_schema::ShapeId::from_parts("i6.echo_alpha.synthetic#EchoOutput", "i6.echo_alpha.synthetic", "EchoOutput"),
@@ -29,6 +35,7 @@ static ECHOOUTPUT_SCHEMA: ::aws_smithy_schema::Schema<'static> = ::aws_smithy_sc
     &[
         &ECHOOUTPUT_MEMBER_MESSAGE,
         &ECHOOUTPUT_MEMBER_REPEATED,
+        &ECHOOUTPUT_MEMBER_STYLE,
         &ECHOOUTPUT_MEMBER_SERVED_BY,
         &ECHOOUTPUT_MEMBER_INSTANCE,
     ],
@@ -55,6 +62,10 @@ impl ::aws_smithy_schema::serde::SerializableStruct for crate::operation::echo::
         {
             let val = &self.repeated;
             ser.write_long(&ECHOOUTPUT_MEMBER_REPEATED, *val)?;
+        }
+        {
+            let val = &self.style;
+            ser.write_string(&ECHOOUTPUT_MEMBER_STYLE, val.as_str())?;
         }
         {
             let val = &self.served_by;
@@ -88,9 +99,12 @@ impl crate::operation::echo::builders::EchoOutputBuilder {
                     self.repeated = Some(deser.read_long(member)?);
                 }
                 Some(2) => {
-                    self.served_by = Some(deser.read_string(member)?);
+                    self.style = Some(crate::types::EchoStyle::from(deser.read_string(member)?.as_str()));
                 }
                 Some(3) => {
+                    self.served_by = Some(deser.read_string(member)?);
+                }
+                Some(4) => {
                     self.instance = Some(deser.read_string(member)?);
                 }
                 _ => {}

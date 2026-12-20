@@ -2,6 +2,7 @@
 #pragma warning disable CS0618
 using I6Example.EchoBeta.EchoBeta.Info;
 using I6Example.EchoBeta.EchoBeta.Reverse;
+using I6Example.EchoBeta.EchoBeta.Transform;
 using Microsoft.Kiota.Abstractions.Extensions;
 using Microsoft.Kiota.Abstractions;
 using System.Collections.Generic;
@@ -25,6 +26,11 @@ namespace I6Example.EchoBeta.EchoBeta
         public global::I6Example.EchoBeta.EchoBeta.Reverse.ReverseRequestBuilder Reverse
         {
             get => new global::I6Example.EchoBeta.EchoBeta.Reverse.ReverseRequestBuilder(PathParameters, RequestAdapter);
+        }
+        /// <summary>The transform property</summary>
+        public global::I6Example.EchoBeta.EchoBeta.Transform.TransformRequestBuilder Transform
+        {
+            get => new global::I6Example.EchoBeta.EchoBeta.Transform.TransformRequestBuilder(PathParameters, RequestAdapter);
         }
         /// <summary>
         /// Instantiates a new <see cref="global::I6Example.EchoBeta.EchoBeta.EchoBetaRequestBuilder"/> and sets the default values.

@@ -3,11 +3,11 @@ pub(crate) mod shape_bad_gateway;
 
 pub(crate) mod shape_bad_request;
 
-pub(crate) mod shape_client_error;
-
 pub(crate) mod shape_echo_input_input;
 
 pub(crate) mod shape_echo_output_output;
+
+pub(crate) mod shape_forbidden_word;
 
 pub(crate) mod shape_gateway_timeout;
 
@@ -19,8 +19,14 @@ pub(crate) mod shape_internal_error;
 
 pub(crate) mod shape_not_found;
 
-pub(crate) mod shape_server_error;
+pub(crate) mod shape_output_too_large;
+
+pub(crate) mod shape_payload_too_large;
+
+pub(crate) mod shape_quota_exceeded;
 
 pub(crate) mod shape_service_unavailable;
 
 pub(crate) mod shape_unsupported_media_type;
+
+pub(crate) mod shape_validation_error;

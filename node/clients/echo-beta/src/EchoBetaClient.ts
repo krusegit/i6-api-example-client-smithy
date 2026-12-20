@@ -61,6 +61,7 @@ import {
 } from "./auth/httpAuthSchemeProvider";
 import type { InfoCommandInput, InfoCommandOutput } from "./commands/InfoCommand";
 import type { ReverseCommandInput, ReverseCommandOutput } from "./commands/ReverseCommand";
+import type { TransformCommandInput, TransformCommandOutput } from "./commands/TransformCommand";
 import {
   type ClientInputEndpointParameters,
   type ClientResolvedEndpointParameters,
@@ -77,14 +78,16 @@ export { __Client };
  */
 export type ServiceInputTypes =
   | InfoCommandInput
-  | ReverseCommandInput;
+  | ReverseCommandInput
+  | TransformCommandInput;
 
 /**
  * @public
  */
 export type ServiceOutputTypes =
   | InfoCommandOutput
-  | ReverseCommandOutput;
+  | ReverseCommandOutput
+  | TransformCommandOutput;
 
 /**
  * @public
@@ -250,7 +253,7 @@ export type EchoBetaClientResolvedConfigType = __SmithyResolvedConfiguration<__H
 export interface EchoBetaClientResolvedConfig extends EchoBetaClientResolvedConfigType {}
 
 /**
- * Proof-of-concept upstream API: reverses text and echoes tags.
+ * Proof-of-concept upstream API: reverses text and echoes tags, and applies transformation pipelines.
  * @public
  */
 export class EchoBetaClient extends __Client<

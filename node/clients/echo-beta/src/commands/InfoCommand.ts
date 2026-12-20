@@ -52,29 +52,20 @@ export interface InfoCommandOutput extends InfoOutput, __MetadataBearer {}
  * @see {@link InfoCommandOutput} for command's `response` shape.
  * @see {@link EchoBetaClientResolvedConfig | config} for EchoBetaClient's `config` shape.
  *
- * @throws {@link BadRequest} (client fault)
- *  400: the request is invalid (malformed JSON, wrong types, violated constraints, bad target).
- *
  * @throws {@link NotFound} (client fault)
- *  404: the addressed resource or operation does not exist.
- *
- * @throws {@link ClientError} (client fault)
- *  Any other 4xx status chosen by the API (e.g. 409); the response's status is the actual one.
+ *  The addressed API, route or operation does not exist.
  *
  * @throws {@link InternalError} (server fault)
- *  500: unexpected failure in the API.
+ *  Unexpected failure in the API.
  *
  * @throws {@link BadGateway} (server fault)
- *  502: the proxy could not reach the API or got an invalid response.
+ *  The proxy could not reach the API or got an invalid response from it.
  *
  * @throws {@link ServiceUnavailable} (server fault)
- *  503: no healthy instance of the API, or the proxy is overloaded.
+ *  No healthy instance of the API, or the proxy is overloaded; retry later.
  *
  * @throws {@link GatewayTimeout} (server fault)
- *  504: the API did not answer in time.
- *
- * @throws {@link ServerError} (server fault)
- *  Any other 5xx status chosen by the API; the response's status is the actual one.
+ *  The API did not answer in time.
  *
  * @throws {@link EchoBetaServiceException}
  * <p>Base exception class for all service exceptions from EchoBeta service.</p>

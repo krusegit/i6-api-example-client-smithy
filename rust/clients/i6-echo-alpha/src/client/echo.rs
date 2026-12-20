@@ -3,11 +3,13 @@ impl super::Client {
     /// Constructs a fluent builder for the [`Echo`](crate::operation::echo::builders::EchoFluentBuilder) operation.
     ///
     /// - The fluent builder is configurable:
-    ///   - [`message(impl Into<String>)`](crate::operation::echo::builders::EchoFluentBuilder::message) / [`set_message(Option<String>)`](crate::operation::echo::builders::EchoFluentBuilder::set_message):<br>required: **true**<br>Text to echo, at most 10000 characters.<br>
-    ///   - [`repeat(i32)`](crate::operation::echo::builders::EchoFluentBuilder::repeat) / [`set_repeat(Option<i32>)`](crate::operation::echo::builders::EchoFluentBuilder::set_repeat):<br>required: **false**<br>How many times to repeat the message.<br>
+    ///   - [`message(impl Into<String>)`](crate::operation::echo::builders::EchoFluentBuilder::message) / [`set_message(Option<String>)`](crate::operation::echo::builders::EchoFluentBuilder::set_message):<br>required: **true**<br>Text to echo, at most 10000 characters. Exactly `trigger:quota` fails with `QuotaExceeded`; the words `forbidden`, `secret` and `classified` (any case) fail with `ForbiddenWord`.<br>
+    ///   - [`repeat(i32)`](crate::operation::echo::builders::EchoFluentBuilder::repeat) / [`set_repeat(Option<i32>)`](crate::operation::echo::builders::EchoFluentBuilder::set_repeat):<br>required: **false**<br>How many times to repeat the message. The output must not exceed 100000 characters (`OutputTooLarge`).<br>
+    ///   - [`style(EchoStyle)`](crate::operation::echo::builders::EchoFluentBuilder::style) / [`set_style(Option<EchoStyle>)`](crate::operation::echo::builders::EchoFluentBuilder::set_style):<br>required: **false**<br>How the message is transformed before it is repeated.<br>
     /// - On success, responds with [`EchoOutput`](crate::operation::echo::EchoOutput) with field(s):
-    ///   - [`message(String)`](crate::operation::echo::EchoOutput::message): The message repeated `repeated` times.
+    ///   - [`message(String)`](crate::operation::echo::EchoOutput::message): The styled message repeated `repeated` times.
     ///   - [`repeated(i64)`](crate::operation::echo::EchoOutput::repeated): Number of repetitions applied.
+    ///   - [`style(EchoStyle)`](crate::operation::echo::EchoOutput::style): How the message is transformed before it is repeated.
     ///   - [`served_by(String)`](crate::operation::echo::EchoOutput::served_by): Name of the API that served the request.
     ///   - [`instance(String)`](crate::operation::echo::EchoOutput::instance): Instance id of the serving process.
     /// - On failure, responds with [`SdkError<EchoError>`](crate::operation::echo::EchoError)

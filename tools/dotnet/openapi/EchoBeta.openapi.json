@@ -3,7 +3,7 @@
     "info": {
         "title": "echo-beta",
         "version": "0.1.0",
-        "description": "Proof-of-concept upstream API: reverses text and echoes tags."
+        "description": "Proof-of-concept upstream API: reverses text and echoes tags, and applies transformation pipelines."
     },
     "paths": {
         "/echo-beta/info": {
@@ -21,16 +21,6 @@
                             }
                         }
                     },
-                    "400": {
-                        "description": "ClientError 400 response",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ClientErrorResponseContent"
-                                }
-                            }
-                        }
-                    },
                     "404": {
                         "description": "NotFound 404 response",
                         "content": {
@@ -42,11 +32,11 @@
                         }
                     },
                     "500": {
-                        "description": "ServerError 500 response",
+                        "description": "InternalError 500 response",
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/ServerErrorResponseContent"
+                                    "$ref": "#/components/schemas/InternalErrorResponseContent"
                                 }
                             }
                         }
@@ -110,11 +100,11 @@
                         }
                     },
                     "400": {
-                        "description": "ClientError 400 response",
+                        "description": "BadRequest 400 response",
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/ClientErrorResponseContent"
+                                    "$ref": "#/components/schemas/BadRequestResponseContent"
                                 }
                             }
                         }
@@ -125,6 +115,16 @@
                             "application/json": {
                                 "schema": {
                                     "$ref": "#/components/schemas/NotFoundResponseContent"
+                                }
+                            }
+                        }
+                    },
+                    "413": {
+                        "description": "PayloadTooLarge 413 response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PayloadTooLargeResponseContent"
                                 }
                             }
                         }
@@ -140,11 +140,129 @@
                         }
                     },
                     "500": {
-                        "description": "ServerError 500 response",
+                        "description": "InternalError 500 response",
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/ServerErrorResponseContent"
+                                    "$ref": "#/components/schemas/InternalErrorResponseContent"
+                                }
+                            }
+                        }
+                    },
+                    "502": {
+                        "description": "BadGateway 502 response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/BadGatewayResponseContent"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "ServiceUnavailable 503 response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ServiceUnavailableResponseContent"
+                                }
+                            }
+                        }
+                    },
+                    "504": {
+                        "description": "GatewayTimeout 504 response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/GatewayTimeoutResponseContent"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/echo-beta/transform": {
+            "post": {
+                "description": "Apply a pipeline of text transformations\n\nApplies `steps` to `text` in order and returns the result, every step's output and statistics (`chars_in`, `chars_out`, `steps`). A step is an object with exactly one key: `reverse` (by Unicode scalar value), `case` (`upper`, `lower`, or `title`: first character of each whitespace-separated word uppercased, the rest lowercased), `replace` (every occurrence of `from` by `to`) or `truncate` (keep the first `max_chars` characters).\n\nErrors:\n- `TooManySteps` (400): more than 16 steps (more than 64 are a `ValidationError`).\n- `EmptyPattern` (422): a `replace` step has an empty `from`; `step_index` names it.\n- `ResultTooLarge` (422): a step's result is longer than 10000 characters; `step_index` names it.\nSteps run in order, so the first failing step decides; `TooManySteps` is checked first.",
+                "operationId": "Transform",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/TransformRequestContent"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "description": "Transform 200 response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/TransformResponseContent"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "TooManySteps 400 response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/TooManyStepsResponseContent"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "NotFound 404 response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/NotFoundResponseContent"
+                                }
+                            }
+                        }
+                    },
+                    "413": {
+                        "description": "PayloadTooLarge 413 response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PayloadTooLargeResponseContent"
+                                }
+                            }
+                        }
+                    },
+                    "415": {
+                        "description": "UnsupportedMediaType 415 response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/UnsupportedMediaTypeResponseContent"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "ResultTooLarge 422 response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ResultTooLargeResponseContent"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "InternalError 500 response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/InternalErrorResponseContent"
                                 }
                             }
                         }
@@ -185,17 +303,45 @@
     },
     "components": {
         "schemas": {
+            "AppliedStep": {
+                "type": "object",
+                "description": "One applied step and its output.",
+                "properties": {
+                    "step_index": {
+                        "type": "integer",
+                        "maximum": 4294967295,
+                        "minimum": 0,
+                        "description": "Index of the step in `steps` (from 0).",
+                        "format": "int64"
+                    },
+                    "kind": {
+                        "$ref": "#/components/schemas/StepKind"
+                    },
+                    "step": {
+                        "$ref": "#/components/schemas/TransformUnion"
+                    },
+                    "output": {
+                        "type": "string",
+                        "description": "The text after this step."
+                    }
+                },
+                "required": [
+                    "kind",
+                    "output",
+                    "step",
+                    "step_index"
+                ]
+            },
             "BadGatewayResponseContent": {
                 "type": "object",
-                "description": "502: the proxy could not reach the API or got an invalid response.",
+                "description": "The proxy could not reach the API or got an invalid response from it.",
                 "properties": {
                     "code": {
-                        "type": "string",
-                        "description": "Machine-readable snake_case error code, e.g. `bad_request`."
+                        "type": "string"
                     },
                     "message": {
                         "type": "string",
-                        "description": "Human-readable error message."
+                        "description": "Human-readable message."
                     }
                 },
                 "required": [
@@ -203,35 +349,54 @@
                     "message"
                 ]
             },
-            "ClientErrorResponseContent": {
+            "BadRequestResponseContent": {
                 "type": "object",
-                "description": "Any other 4xx status chosen by the API (e.g. 409); the response's status is the actual one.",
+                "description": "The request is malformed: the body is not valid JSON, or the target is invalid.",
                 "properties": {
                     "code": {
-                        "type": "string",
-                        "description": "Machine-readable snake_case error code, e.g. `bad_request`."
+                        "type": "string"
                     },
                     "message": {
                         "type": "string",
-                        "description": "Human-readable error message."
+                        "description": "Human-readable message."
                     }
                 },
                 "required": [
                     "code",
                     "message"
+                ]
+            },
+            "Case": {
+                "type": "object",
+                "description": "Change the letter case of the text.",
+                "properties": {
+                    "style": {
+                        "$ref": "#/components/schemas/CaseStyle"
+                    }
+                },
+                "required": [
+                    "style"
+                ]
+            },
+            "CaseStyle": {
+                "type": "string",
+                "description": "A letter case.",
+                "enum": [
+                    "upper",
+                    "lower",
+                    "title"
                 ]
             },
             "GatewayTimeoutResponseContent": {
                 "type": "object",
-                "description": "504: the API did not answer in time.",
+                "description": "The API did not answer in time.",
                 "properties": {
                     "code": {
-                        "type": "string",
-                        "description": "Machine-readable snake_case error code, e.g. `bad_request`."
+                        "type": "string"
                     },
                     "message": {
                         "type": "string",
-                        "description": "Human-readable error message."
+                        "description": "Human-readable message."
                     }
                 },
                 "required": [
@@ -269,22 +434,107 @@
                     "version"
                 ]
             },
-            "NotFoundResponseContent": {
+            "InternalErrorResponseContent": {
                 "type": "object",
-                "description": "404: the addressed resource or operation does not exist.",
+                "description": "Unexpected failure in the API.",
                 "properties": {
                     "code": {
-                        "type": "string",
-                        "description": "Machine-readable snake_case error code, e.g. `bad_request`."
+                        "type": "string"
                     },
                     "message": {
                         "type": "string",
-                        "description": "Human-readable error message."
+                        "description": "Human-readable message."
                     }
                 },
                 "required": [
                     "code",
                     "message"
+                ]
+            },
+            "NotFoundResponseContent": {
+                "type": "object",
+                "description": "The addressed API, route or operation does not exist.",
+                "properties": {
+                    "code": {
+                        "type": "string"
+                    },
+                    "message": {
+                        "type": "string",
+                        "description": "Human-readable message."
+                    }
+                },
+                "required": [
+                    "code",
+                    "message"
+                ]
+            },
+            "PayloadTooLargeResponseContent": {
+                "type": "object",
+                "description": "The request body exceeds the size limit.",
+                "properties": {
+                    "code": {
+                        "type": "string"
+                    },
+                    "message": {
+                        "type": "string",
+                        "description": "Human-readable message."
+                    }
+                },
+                "required": [
+                    "code",
+                    "message"
+                ]
+            },
+            "Replace": {
+                "type": "object",
+                "description": "Replace every (non-overlapping, left to right) occurrence of `from` by `to`.",
+                "properties": {
+                    "from": {
+                        "type": "string",
+                        "maxLength": 64,
+                        "description": "The pattern, 1 to 64 characters (empty fails with `EmptyPattern`)."
+                    },
+                    "to": {
+                        "type": "string",
+                        "maxLength": 64,
+                        "description": "The replacement, at most 64 characters."
+                    }
+                },
+                "required": [
+                    "from",
+                    "to"
+                ]
+            },
+            "ResultTooLargeResponseContent": {
+                "type": "object",
+                "description": "A step's result is longer than 10000 characters (replacements could\notherwise grow the text exponentially).",
+                "properties": {
+                    "code": {
+                        "type": "string"
+                    },
+                    "message": {
+                        "type": "string",
+                        "description": "Human-readable message."
+                    },
+                    "step_index": {
+                        "type": "integer",
+                        "maximum": 4294967295,
+                        "minimum": 0,
+                        "description": "Index of the step whose result is too large.",
+                        "format": "int64"
+                    },
+                    "max_chars": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "description": "The limit in characters (10000).",
+                        "format": "int64"
+                    }
+                },
+                "required": [
+                    "code",
+                    "max_chars",
+                    "message",
+                    "step_index"
                 ]
             },
             "ReverseRequestContent": {
@@ -354,17 +604,20 @@
                     "tags"
                 ]
             },
-            "ServerErrorResponseContent": {
+            "ReverseStruct": {
                 "type": "object",
-                "description": "Any other 5xx status chosen by the API; the response's status is the actual one.",
+                "description": "Reverse the text by Unicode scalar value."
+            },
+            "ServiceUnavailableResponseContent": {
+                "type": "object",
+                "description": "No healthy instance of the API, or the proxy is overloaded; retry later.",
                 "properties": {
                     "code": {
-                        "type": "string",
-                        "description": "Machine-readable snake_case error code, e.g. `bad_request`."
+                        "type": "string"
                     },
                     "message": {
                         "type": "string",
-                        "description": "Human-readable error message."
+                        "description": "Human-readable message."
                     }
                 },
                 "required": [
@@ -372,35 +625,186 @@
                     "message"
                 ]
             },
-            "ServiceUnavailableResponseContent": {
+            "StepKind": {
+                "type": "string",
+                "description": "The kind of a step.",
+                "enum": [
+                    "reverse",
+                    "case",
+                    "replace",
+                    "truncate"
+                ]
+            },
+            "TooManyStepsResponseContent": {
                 "type": "object",
-                "description": "503: no healthy instance of the API, or the proxy is overloaded.",
+                "description": "The pipeline has more than 16 steps.",
                 "properties": {
                     "code": {
-                        "type": "string",
-                        "description": "Machine-readable snake_case error code, e.g. `bad_request`."
+                        "type": "string"
                     },
                     "message": {
                         "type": "string",
-                        "description": "Human-readable error message."
+                        "description": "Human-readable message."
+                    },
+                    "max": {
+                        "type": "integer",
+                        "maximum": 4294967295,
+                        "minimum": 0,
+                        "description": "The most steps allowed (16).",
+                        "format": "int64"
                     }
                 },
                 "required": [
                     "code",
+                    "max",
                     "message"
+                ]
+            },
+            "TransformOutputStatsMap": {
+                "type": "object",
+                "additionalProperties": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "format": "int64"
+                }
+            },
+            "TransformRequestContent": {
+                "type": "object",
+                "description": "A text and the pipeline of steps to apply to it, in order.",
+                "properties": {
+                    "text": {
+                        "type": "string",
+                        "maxLength": 10000,
+                        "description": "Input text, at most 10000 characters."
+                    },
+                    "steps": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/TransformUnion"
+                        },
+                        "maxItems": 64,
+                        "description": "Steps applied in order. More than 16 fail with `TooManySteps`\n(more than 64 are rejected as invalid)."
+                    }
+                },
+                "required": [
+                    "steps",
+                    "text"
+                ]
+            },
+            "TransformResponseContent": {
+                "type": "object",
+                "description": "The transformed text, every intermediate result and statistics.",
+                "properties": {
+                    "result": {
+                        "type": "string",
+                        "description": "The text after the last step (the input if there are no steps)."
+                    },
+                    "applied": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/AppliedStep"
+                        },
+                        "description": "Every step with its output, in order."
+                    },
+                    "stats": {
+                        "$ref": "#/components/schemas/TransformOutputStatsMap"
+                    },
+                    "served_by": {
+                        "type": "string",
+                        "description": "Name of the API that served the request."
+                    },
+                    "instance": {
+                        "type": "string",
+                        "description": "Instance id of the serving process."
+                    }
+                },
+                "required": [
+                    "applied",
+                    "instance",
+                    "result",
+                    "served_by",
+                    "stats"
+                ]
+            },
+            "TransformUnion": {
+                "description": "One step: an object with exactly one key naming the step.",
+                "oneOf": [
+                    {
+                        "type": "object",
+                        "title": "reverse",
+                        "properties": {
+                            "reverse": {
+                                "$ref": "#/components/schemas/ReverseStruct"
+                            }
+                        },
+                        "required": [
+                            "reverse"
+                        ]
+                    },
+                    {
+                        "type": "object",
+                        "title": "case",
+                        "properties": {
+                            "case": {
+                                "$ref": "#/components/schemas/Case"
+                            }
+                        },
+                        "required": [
+                            "case"
+                        ]
+                    },
+                    {
+                        "type": "object",
+                        "title": "replace",
+                        "properties": {
+                            "replace": {
+                                "$ref": "#/components/schemas/Replace"
+                            }
+                        },
+                        "required": [
+                            "replace"
+                        ]
+                    },
+                    {
+                        "type": "object",
+                        "title": "truncate",
+                        "properties": {
+                            "truncate": {
+                                "$ref": "#/components/schemas/Truncate"
+                            }
+                        },
+                        "required": [
+                            "truncate"
+                        ]
+                    }
+                ]
+            },
+            "Truncate": {
+                "type": "object",
+                "description": "Keep the first `max_chars` characters (Unicode scalar values).",
+                "properties": {
+                    "max_chars": {
+                        "type": "integer",
+                        "maximum": 4294967295,
+                        "minimum": 0,
+                        "description": "Characters to keep.",
+                        "format": "int64"
+                    }
+                },
+                "required": [
+                    "max_chars"
                 ]
             },
             "UnsupportedMediaTypeResponseContent": {
                 "type": "object",
-                "description": "415: the request body is not `application/json`.",
+                "description": "The request body is not `application/json`.",
                 "properties": {
                     "code": {
-                        "type": "string",
-                        "description": "Machine-readable snake_case error code, e.g. `bad_request`."
+                        "type": "string"
                     },
                     "message": {
                         "type": "string",
-                        "description": "Human-readable error message."
+                        "description": "Human-readable message."
                     }
                 },
                 "required": [

@@ -39,9 +39,8 @@ namespace I6Example.EchoBeta.EchoBeta.Info
         /// <returns>A <see cref="global::I6Example.EchoBeta.Models.InfoResponseContent"/></returns>
         /// <param name="cancellationToken">Cancellation token to use when cancelling requests</param>
         /// <param name="requestConfiguration">Configuration for the request such as headers, query parameters, and middleware options.</param>
-        /// <exception cref="global::I6Example.EchoBeta.Models.ClientErrorResponseContent">When receiving a 400 status code</exception>
         /// <exception cref="global::I6Example.EchoBeta.Models.NotFoundResponseContent">When receiving a 404 status code</exception>
-        /// <exception cref="global::I6Example.EchoBeta.Models.ServerErrorResponseContent">When receiving a 500 status code</exception>
+        /// <exception cref="global::I6Example.EchoBeta.Models.InternalErrorResponseContent">When receiving a 500 status code</exception>
         /// <exception cref="global::I6Example.EchoBeta.Models.BadGatewayResponseContent">When receiving a 502 status code</exception>
         /// <exception cref="global::I6Example.EchoBeta.Models.ServiceUnavailableResponseContent">When receiving a 503 status code</exception>
         /// <exception cref="global::I6Example.EchoBeta.Models.GatewayTimeoutResponseContent">When receiving a 504 status code</exception>
@@ -57,9 +56,8 @@ namespace I6Example.EchoBeta.EchoBeta.Info
             var requestInfo = ToGetRequestInformation(requestConfiguration);
             var errorMapping = new Dictionary<string, ParsableFactory<IParsable>>
             {
-                { "400", global::I6Example.EchoBeta.Models.ClientErrorResponseContent.CreateFromDiscriminatorValue },
                 { "404", global::I6Example.EchoBeta.Models.NotFoundResponseContent.CreateFromDiscriminatorValue },
-                { "500", global::I6Example.EchoBeta.Models.ServerErrorResponseContent.CreateFromDiscriminatorValue },
+                { "500", global::I6Example.EchoBeta.Models.InternalErrorResponseContent.CreateFromDiscriminatorValue },
                 { "502", global::I6Example.EchoBeta.Models.BadGatewayResponseContent.CreateFromDiscriminatorValue },
                 { "503", global::I6Example.EchoBeta.Models.ServiceUnavailableResponseContent.CreateFromDiscriminatorValue },
                 { "504", global::I6Example.EchoBeta.Models.GatewayTimeoutResponseContent.CreateFromDiscriminatorValue },

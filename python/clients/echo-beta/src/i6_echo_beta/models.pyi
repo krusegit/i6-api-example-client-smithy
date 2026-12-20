@@ -2,13 +2,15 @@
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Required, Self, TypedDict
+from enum import StrEnum
+from typing import Required, Self, TypedDict, Union
 
 from smithy_core.deserializers import ShapeDeserializer
 from smithy_core.exceptions import ModeledError
 from smithy_core.response import ErrorResponseMetadata, ResponseMetadata
 from smithy_core.schemas import APIOperation
 from smithy_core.serializers import ShapeSerializer
+from smithy_core.types import UnknownEnumMixin
 
 class _SerdeShape:
     def serialize(self, serializer: ShapeSerializer) -> None: ...
@@ -26,10 +28,9 @@ class ServiceError(ModeledError):
 
 @dataclass(kw_only=True)
 class BadGateway(ServiceError, _SerdeShape):
-    """502: the proxy could not reach the API or got an invalid response."""
+    """The proxy could not reach the API or got an invalid response from it."""
 
     code: str
-    """Machine-readable snake_case error code, e.g. `bad_request`."""
     response_metadata: ErrorResponseMetadata = ...
     """
     Metadata about the response that produced this error.
@@ -42,30 +43,11 @@ class BadGateway(ServiceError, _SerdeShape):
 @dataclass(kw_only=True)
 class BadRequest(ServiceError, _SerdeShape):
     """
-    400: the request is invalid (malformed JSON, wrong types, violated
-    constraints, bad target).
+    The request is malformed: the body is not valid JSON, or the target is
+    invalid.
     """
 
     code: str
-    """Machine-readable snake_case error code, e.g. `bad_request`."""
-    response_metadata: ErrorResponseMetadata = ...
-    """
-    Metadata about the response that produced this error.
-
-    Use this to read the error code or to recover the request identifiers a
-    service's support team needs in order to investigate a call. Members of
-    the metadata are individually optional.
-    """
-
-@dataclass(kw_only=True)
-class ClientError(ServiceError, _SerdeShape):
-    """
-    Any other 4xx status chosen by the API (e.g. 409); the response's
-    status is the actual one.
-    """
-
-    code: str
-    """Machine-readable snake_case error code, e.g. `bad_request`."""
     response_metadata: ErrorResponseMetadata = ...
     """
     Metadata about the response that produced this error.
@@ -77,10 +59,9 @@ class ClientError(ServiceError, _SerdeShape):
 
 @dataclass(kw_only=True)
 class GatewayTimeout(ServiceError, _SerdeShape):
-    """504: the API did not answer in time."""
+    """The API did not answer in time."""
 
     code: str
-    """Machine-readable snake_case error code, e.g. `bad_request`."""
     response_metadata: ErrorResponseMetadata = ...
     """
     Metadata about the response that produced this error.
@@ -92,10 +73,9 @@ class GatewayTimeout(ServiceError, _SerdeShape):
 
 @dataclass(kw_only=True)
 class InternalError(ServiceError, _SerdeShape):
-    """500: unexpected failure in the API."""
+    """Unexpected failure in the API."""
 
     code: str
-    """Machine-readable snake_case error code, e.g. `bad_request`."""
     response_metadata: ErrorResponseMetadata = ...
     """
     Metadata about the response that produced this error.
@@ -107,10 +87,9 @@ class InternalError(ServiceError, _SerdeShape):
 
 @dataclass(kw_only=True)
 class NotFound(ServiceError, _SerdeShape):
-    """404: the addressed resource or operation does not exist."""
+    """The addressed API, route or operation does not exist."""
 
     code: str
-    """Machine-readable snake_case error code, e.g. `bad_request`."""
     response_metadata: ErrorResponseMetadata = ...
     """
     Metadata about the response that produced this error.
@@ -121,14 +100,10 @@ class NotFound(ServiceError, _SerdeShape):
     """
 
 @dataclass(kw_only=True)
-class ServerError(ServiceError, _SerdeShape):
-    """
-    Any other 5xx status chosen by the API; the response's status is the
-    actual one.
-    """
+class PayloadTooLarge(ServiceError, _SerdeShape):
+    """The request body exceeds the size limit."""
 
     code: str
-    """Machine-readable snake_case error code, e.g. `bad_request`."""
     response_metadata: ErrorResponseMetadata = ...
     """
     Metadata about the response that produced this error.
@@ -140,10 +115,9 @@ class ServerError(ServiceError, _SerdeShape):
 
 @dataclass(kw_only=True)
 class ServiceUnavailable(ServiceError, _SerdeShape):
-    """503: no healthy instance of the API, or the proxy is overloaded."""
+    """No healthy instance of the API, or the proxy is overloaded; retry later."""
 
     code: str
-    """Machine-readable snake_case error code, e.g. `bad_request`."""
     response_metadata: ErrorResponseMetadata = ...
     """
     Metadata about the response that produced this error.
@@ -155,10 +129,80 @@ class ServiceUnavailable(ServiceError, _SerdeShape):
 
 @dataclass(kw_only=True)
 class UnsupportedMediaType(ServiceError, _SerdeShape):
-    """415: the request body is not `application/json`."""
+    """The request body is not `application/json`."""
 
     code: str
-    """Machine-readable snake_case error code, e.g. `bad_request`."""
+    response_metadata: ErrorResponseMetadata = ...
+    """
+    Metadata about the response that produced this error.
+
+    Use this to read the error code or to recover the request identifiers a
+    service's support team needs in order to investigate a call. Members of
+    the metadata are individually optional.
+    """
+
+@dataclass(kw_only=True)
+class ValidationError(ServiceError, _SerdeShape):
+    """
+    The request body is valid JSON but violates the operation's types or
+    constraints: a wrong type, a missing or unknown field, an unknown enum
+    value or union variant, or a violated field rule.
+    """
+
+    code: str
+    field: str
+    """Path of the offending value (`items[2].name`; empty for the whole body)."""
+    reason: str
+    """What is wrong with it."""
+    response_metadata: ErrorResponseMetadata = ...
+    """
+    Metadata about the response that produced this error.
+
+    Use this to read the error code or to recover the request identifiers a
+    service's support team needs in order to investigate a call. Members of
+    the metadata are individually optional.
+    """
+
+@dataclass(kw_only=True)
+class AppliedStep(_SerdeShape):
+    """One applied step and its output."""
+
+    step_index: int
+    """Index of the step in `steps` (from 0)."""
+    kind: str
+    """The kind of a step."""
+    step: TransformUnion
+    """One step: an object with exactly one key naming the step."""
+    output: str
+    """The text after this step."""
+
+@dataclass(kw_only=True)
+class Case(_SerdeShape):
+    """Change the letter case of the text."""
+
+    style: str
+    """A letter case."""
+
+class CaseDict(TypedDict, total=False):
+    """Dictionary form of `Case`."""
+
+    style: Required[str]
+    """A letter case."""
+
+class CaseStyle(UnknownEnumMixin, StrEnum):
+    """A letter case."""
+
+    UPPER = "upper"
+    LOWER = "lower"
+    TITLE = "title"
+
+@dataclass(kw_only=True)
+class EmptyPattern(ServiceError, _SerdeShape):
+    """A `replace` step has an empty `from` pattern."""
+
+    code: str
+    step_index: int
+    """Index of the offending step."""
     response_metadata: ErrorResponseMetadata = ...
     """
     Metadata about the response that produced this error.
@@ -194,6 +238,47 @@ class InfoOutput(_SerdeShape):
     Use this to recover the request identifiers a service's support team
     needs in order to investigate a call. Members of the metadata are
     individually optional.
+    """
+
+@dataclass(kw_only=True)
+class Replace(_SerdeShape):
+    """
+    Replace every (non-overlapping, left to right) occurrence of `from` by
+    `to`.
+    """
+
+    from_: str
+    """The pattern, 1 to 64 characters (empty fails with `EmptyPattern`)."""
+    to: str
+    """The replacement, at most 64 characters."""
+
+class ReplaceDict(TypedDict, total=False):
+    """Dictionary form of `Replace`."""
+
+    from_: Required[str]
+    """The pattern, 1 to 64 characters (empty fails with `EmptyPattern`)."""
+    to: Required[str]
+    """The replacement, at most 64 characters."""
+
+@dataclass(kw_only=True)
+class ResultTooLarge(ServiceError, _SerdeShape):
+    """
+    A step's result is longer than 10000 characters (replacements could
+    otherwise grow the text exponentially).
+    """
+
+    code: str
+    step_index: int
+    """Index of the step whose result is too large."""
+    max_chars: int
+    """The limit in characters (10000)."""
+    response_metadata: ErrorResponseMetadata = ...
+    """
+    Metadata about the response that produced this error.
+
+    Use this to read the error code or to recover the request identifiers a
+    service's support team needs in order to investigate a call. Members of
+    the metadata are individually optional.
     """
 
 @dataclass(kw_only=True)
@@ -240,5 +325,178 @@ class ReverseOutput(_SerdeShape):
     individually optional.
     """
 
+@dataclass(kw_only=True)
+class ReverseStruct(_SerdeShape):
+    """Reverse the text by Unicode scalar value."""
+
+class ReverseStructDict(TypedDict, total=False):
+    """Dictionary form of `ReverseStruct`."""
+
+class StepKind(UnknownEnumMixin, StrEnum):
+    """The kind of a step."""
+
+    REVERSE = "reverse"
+    CASE = "case"
+    REPLACE = "replace"
+    TRUNCATE = "truncate"
+
+@dataclass(kw_only=True)
+class TooManySteps(ServiceError, _SerdeShape):
+    """The pipeline has more than 16 steps."""
+
+    code: str
+    max: int
+    """The most steps allowed (16)."""
+    response_metadata: ErrorResponseMetadata = ...
+    """
+    Metadata about the response that produced this error.
+
+    Use this to read the error code or to recover the request identifiers a
+    service's support team needs in order to investigate a call. Members of
+    the metadata are individually optional.
+    """
+
+@dataclass(kw_only=True)
+class TransformInput(_SerdeShape):
+    """A text and the pipeline of steps to apply to it, in order."""
+
+    text: str | None = ...
+    """Input text, at most 10000 characters."""
+    steps: list[TransformUnion] | None = ...
+    """
+    Steps applied in order. More than 16 fail with `TooManySteps` (more than
+    64 are rejected as invalid).
+    """
+
+class TransformInputDict(TypedDict, total=False):
+    """Dictionary form of `TransformInput`."""
+
+    text: Required[str]
+    """Input text, at most 10000 characters."""
+    steps: Required[Sequence[TransformUnion | TransformUnionDict]]
+    """
+    Steps applied in order. More than 16 fail with `TooManySteps` (more than
+    64 are rejected as invalid).
+    """
+
+@dataclass(kw_only=True)
+class TransformOutput(_SerdeShape):
+    """The transformed text, every intermediate result and statistics."""
+
+    result: str
+    """The text after the last step (the input if there are no steps)."""
+    applied: list[AppliedStep]
+    """Every step with its output, in order."""
+    stats: dict[str, int]
+    """
+    `chars_in` (input characters), `chars_out` (result characters) and
+    `steps` (steps applied).
+    """
+    served_by: str
+    """Name of the API that served the request."""
+    instance: str
+    """Instance id of the serving process."""
+    response_metadata: ResponseMetadata = ...
+    """
+    Metadata about the response that produced this output.
+
+    Use this to recover the request identifiers a service's support team
+    needs in order to investigate a call. Members of the metadata are
+    individually optional.
+    """
+
+@dataclass
+class TransformUnionReverse(_SerdeShape):
+    """Reverse the text by Unicode scalar value."""
+
+    value: ReverseStruct
+
+@dataclass
+class TransformUnionCase(_SerdeShape):
+    """Change the letter case of the text."""
+
+    value: Case
+
+@dataclass
+class TransformUnionReplace(_SerdeShape):
+    """
+    Replace every (non-overlapping, left to right) occurrence of `from` by
+    `to`.
+    """
+
+    value: Replace
+
+@dataclass
+class TransformUnionTruncate(_SerdeShape):
+    """Keep the first `max_chars` characters (Unicode scalar values)."""
+
+    value: Truncate
+
+@dataclass
+class TransformUnionUnknown(_SerdeShape):
+    """
+    Represents an unknown variant.
+
+    If you receive this value, you will need to update your library to
+    receive the parsed value.
+
+    This value may not be deliberately sent.
+    """
+
+    tag: str
+
+TransformUnion = Union[
+    TransformUnionReverse
+    | TransformUnionCase
+    | TransformUnionReplace
+    | TransformUnionTruncate
+    | TransformUnionUnknown
+]
+"""One step: an object with exactly one key naming the step."""
+
+class _TransformUnionDeserializer:
+    def deserialize(self, deserializer: ShapeDeserializer) -> TransformUnion: ...
+
+class TransformUnionReverseDict(TypedDict):
+    reverse: ReverseStruct | ReverseStructDict
+    """Reverse the text by Unicode scalar value."""
+
+class TransformUnionCaseDict(TypedDict):
+    case: Case | CaseDict
+    """Change the letter case of the text."""
+
+class TransformUnionReplaceDict(TypedDict):
+    replace: Replace | ReplaceDict
+    """
+    Replace every (non-overlapping, left to right) occurrence of `from` by
+    `to`.
+    """
+
+class TransformUnionTruncateDict(TypedDict):
+    truncate: Truncate | TruncateDict
+    """Keep the first `max_chars` characters (Unicode scalar values)."""
+
+TransformUnionDict = Union[
+    TransformUnionReverseDict
+    | TransformUnionCaseDict
+    | TransformUnionReplaceDict
+    | TransformUnionTruncateDict
+]
+"""Dictionary form of `TransformUnion`, setting exactly one variant."""
+
+@dataclass(kw_only=True)
+class Truncate(_SerdeShape):
+    """Keep the first `max_chars` characters (Unicode scalar values)."""
+
+    max_chars: int
+    """Characters to keep."""
+
+class TruncateDict(TypedDict, total=False):
+    """Dictionary form of `Truncate`."""
+
+    max_chars: Required[int]
+    """Characters to keep."""
+
 INFO: APIOperation[InfoInput, InfoOutput]
 REVERSE: APIOperation[ReverseInput, ReverseOutput]
+TRANSFORM: APIOperation[TransformInput, TransformOutput]

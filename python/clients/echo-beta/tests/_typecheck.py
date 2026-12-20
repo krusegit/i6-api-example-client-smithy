@@ -5,12 +5,25 @@ from typing import Any
 from i6_echo_beta.aio.client import AsyncEchoBeta
 from i6_echo_beta.client import EchoBeta
 from i6_echo_beta.models import (
+    AppliedStep,
+    Case,
+    CaseDict,
     InfoInput,
     InfoInputDict,
     InfoOutput,
+    Replace,
+    ReplaceDict,
     ReverseInput,
     ReverseInputDict,
     ReverseOutput,
+    ReverseStruct,
+    ReverseStructDict,
+    TransformInput,
+    TransformInputDict,
+    TransformOutput,
+    TransformUnionDict,
+    Truncate,
+    TruncateDict,
 )
 
 
@@ -20,12 +33,25 @@ from i6_echo_beta.models import (
 
 _: Any = ...
 
+AppliedStep(step_index=_, kind=_, step=_, output=_)
+Case(style=_)
 InfoInput()
 InfoOutput(name=_, version=_, instance=_, uptime_ms=_)
+Replace(from_=_, to=_)
 ReverseInput()
 ReverseOutput(reversed=_, tags=_, char_count=_, served_by=_, instance=_)
-_params_0: InfoInputDict = {}
-_params_1: ReverseInputDict = {"text": _, "tags": _}
+ReverseStruct()
+TransformInput()
+TransformOutput(result=_, applied=_, stats=_, served_by=_, instance=_)
+Truncate(max_chars=_)
+_params_0: CaseDict = {"style": _}
+_params_1: InfoInputDict = {}
+_params_2: ReplaceDict = {"from_": _, "to": _}
+_params_3: ReverseInputDict = {"text": _, "tags": _}
+_params_4: ReverseStructDict = {}
+_params_5: TransformInputDict = {"text": _, "steps": _}
+_params_6: TransformUnionDict = {"reverse": _}
+_params_7: TruncateDict = {"max_chars": _}
 
 
 def _request[T](form: type[T]) -> T:
@@ -42,6 +68,10 @@ async def check_async_calls(client: AsyncEchoBeta) -> None:
     await client.reverse(**_request(ReverseInputDict))
     await client.reverse(_request(ReverseInput))
     await client.reverse(_request(ReverseInputDict))
+    await client.transform(text=_, steps=_)
+    await client.transform(**_request(TransformInputDict))
+    await client.transform(_request(TransformInput))
+    await client.transform(_request(TransformInputDict))
 
 
 def check_sync_calls(client: EchoBeta) -> None:
@@ -54,3 +84,7 @@ def check_sync_calls(client: EchoBeta) -> None:
     client.reverse(**_request(ReverseInputDict))
     client.reverse(_request(ReverseInput))
     client.reverse(_request(ReverseInputDict))
+    client.transform(text=_, steps=_)
+    client.transform(**_request(TransformInputDict))
+    client.transform(_request(TransformInput))
+    client.transform(_request(TransformInputDict))

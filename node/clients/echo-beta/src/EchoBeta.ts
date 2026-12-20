@@ -4,11 +4,13 @@ import type { HttpHandlerOptions as __HttpHandlerOptions, MetricsRecorder as __M
 
 import { type InfoCommandInput, type InfoCommandOutput, InfoCommand } from "./commands/InfoCommand";
 import { type ReverseCommandInput, type ReverseCommandOutput, ReverseCommand } from "./commands/ReverseCommand";
+import { type TransformCommandInput, type TransformCommandOutput, TransformCommand } from "./commands/TransformCommand";
 import { EchoBetaClient } from "./EchoBetaClient";
 
 const commands = {
   InfoCommand,
   ReverseCommand,
+  TransformCommand,
 };
 
 /**
@@ -53,10 +55,27 @@ export interface EchoBeta {
     options: EchoBetaRequestOptions,
     cb: (err: any, data?: ReverseCommandOutput) => void
   ): void;
+
+  /**
+   * @see {@link TransformCommand}
+   */
+  transform(
+    args: TransformCommandInput,
+    options?: EchoBetaRequestOptions
+  ): Promise<TransformCommandOutput>;
+  transform(
+    args: TransformCommandInput,
+    cb: (err: any, data?: TransformCommandOutput) => void
+  ): void;
+  transform(
+    args: TransformCommandInput,
+    options: EchoBetaRequestOptions,
+    cb: (err: any, data?: TransformCommandOutput) => void
+  ): void;
 }
 
 /**
- * Proof-of-concept upstream API: reverses text and echoes tags.
+ * Proof-of-concept upstream API: reverses text and echoes tags, and applies transformation pipelines.
  * @public
  */
 export class EchoBeta extends EchoBetaClient implements EchoBeta {}
