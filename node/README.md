@@ -1,44 +1,46 @@
 # i6 API example client: Node.js / TypeScript (Smithy)
 
-The whole example is one file, [`main.ts`](main.ts) (106 lines). Its core:
+The whole example is one file, [`main.ts`](main.ts) (168 lines). Its core:
 
 ```ts
-import { BadRequest, EchoAlpha, type EchoInput } from "@i6-example/echo-alpha-client";
-import { EchoBeta, type ReverseInput } from "@i6-example/echo-beta-client";
-import { NodeHttp2Handler } from "@smithy/node-http-handler";
+import { EchoAlpha, EchoStyle, QuotaExceeded } from "@i6-example/echo-alpha-client";
+import { CaseStyle, EchoBeta, TooManySteps, type TransformUnion } from "@i6-example/echo-beta-client";
 
-// The proxy speaks only h2c; NodeHttp2Handler does h2c for an http:// endpoint.
-const requestHandler = new NodeHttp2Handler({ requestTimeout: 4_000 });
-const config = { endpoint: "http://127.0.0.1:8080", requestHandler, maxAttempts: 2 };
-const alpha = new EchoAlpha(config);
-const beta = new EchoBeta(config);
+// Default HTTP stack; a private CA is trusted through NODE_EXTRA_CA_CERTS.
+const alpha = new EchoAlpha({ endpoint: baseUrl });
+const beta = new EchoBeta({ endpoint: baseUrl });
 
-const echoRequest: EchoInput = { message: "hello i6 ", repeat: 3 };
-const echo = await alpha.echo(echoRequest);         // echo.message, echo.repeated, echo.served_by
+const shout = await alpha.echo({ message: "hello i6 ", repeat: 2, style: EchoStyle.SHOUT });
+// shout.message === "HELLO I6 HELLO I6 ", shout.style === "shout"
 
-const reverseRequest: ReverseInput = { text: "Grüße, i6 ✓", tags: ["demo"], uppercase: true };
-const reversed = await beta.reverse(reverseRequest); // "✓ 6I ,ESSÜRG", char_count 11
+const steps: TransformUnion[] = [
+  { reverse: {} },
+  { case: { style: CaseStyle.UPPER } },
+  { replace: { from: "O", to: "0" } },
+  { truncate: { max_chars: 8 } },
+];
+const out = await beta.transform({ text: "Hello, i6 world", steps });
+// out.result === "DLR0W 6I"; out.applied[i] = { step_index, kind, step, output }
+// out.stats: Record<string, number> = { chars_in: 15, chars_out: 8, steps: 4 }
 
 try {
-  await alpha.echo({ message: "hello i6", repeat: 0 }); // breaks @range(min: 1)
+  await alpha.echo({ message: "trigger:quota" });
 } catch (err) {
-  if (!(err instanceof BadRequest)) throw err;
-  console.log(err.code, err.message, err.$metadata.httpStatusCode); // bad_request … 400
+  if (!(err instanceof QuotaExceeded)) throw err;
+  console.log(err.retry_after_ms, err.$metadata.attempts, err.$metadata.totalRetryDelay); // 1000 3 1727
 }
-alpha.destroy(); // closes the HTTP/2 connection so the process can exit
-beta.destroy();
 ```
 
-The full file adds `--proxy URL` handling, the `info` calls, one
-`PASS`/`FAIL` line per check, and the error handling for an unreachable proxy.
-It also opens the handler's sockets itself so it can close them at the end;
-see [h2c](#h2c).
+The full file also sends `echo` with only `message` (server-side defaults),
+and checks the typed errors `ForbiddenWord` (`word`), `ValidationError`
+(`field`, `reason`), `TooManySteps` (`max`) and `EmptyPattern`
+(`step_index`). It prints one `PASS`/`FAIL` line per check.
 
-The client classes, input/output types and error classes all come from
-[smithy-typescript](https://github.com/smithy-lang/smithy-typescript), which
-generates them from the platform's Smithy model
+The client classes, input/output types, enums, unions and error classes all
+come from [smithy-typescript](https://github.com/smithy-lang/smithy-typescript),
+which generates them from the platform's Smithy model
 ([`../model/i6-api.smithy.json`](../model/i6-api.smithy.json), as served at
-`GET <proxy>/smithy.json`). The generated packages are in `clients/` and are
+`GET <base>/smithy.json`). The generated packages are in `clients/` and are
 never edited.
 
 ## Use it in your own project
@@ -46,8 +48,8 @@ never edited.
 1. Copy `clients/echo-alpha/` and `clients/echo-beta/` into your project (or
    generate them there, see [Regenerate](#regenerate-the-clients)), and copy
    `main.ts`.
-2. List the generated packages as workspaces and add the dependencies to your
-   `package.json`:
+2. List the generated packages as workspaces and add them as dependencies in
+   your `package.json`:
 
    ```json
    "type": "module",
@@ -57,8 +59,7 @@ never edited.
    },
    "dependencies": {
      "@i6-example/echo-alpha-client": "0.1.0",
-     "@i6-example/echo-beta-client": "0.1.0",
-     "@smithy/node-http-handler": "4.14.2"
+     "@i6-example/echo-beta-client": "0.1.0"
    }
    ```
 
@@ -76,31 +77,69 @@ pinned by one `package-lock.json`.
 
 ## Run
 
-From this directory. Works in cmd.exe, PowerShell and POSIX shells.
+From this directory. Works in cmd.exe, PowerShell and POSIX shells (the
+`VAR=value` prefix is POSIX; elsewhere set the variable first).
 
 ```sh
 npm ci                                       # exact locked versions
 npm run build                                # compile the generated packages (once, and after regenerating)
 npm run typecheck                            # tsc, stock strict, no emit
-npm start -- --proxy http://127.0.0.1:8080   # or: node main.ts --proxy http://127.0.0.1:8080
+NODE_EXTRA_CA_CERTS=/path/to/ca.pem node main.ts https://localhost:8443
 ```
 
 Node 24 runs `main.ts` directly by stripping types, so there is no build
 step for the example itself. `tsconfig.json` sets `verbatimModuleSyntax` and
 `erasableSyntaxOnly`, so `tsc` rejects anything stripping can't handle.
 
-The proxy URL comes from `--proxy URL`, else `$I6_PROXY_URL`, else
-`http://127.0.0.1:8080`. Exit codes:
+The base URL comes from the first argument, else `$I6_BASE_URL`, else
+`https://localhost:8443`. If the platform's certificate is signed by a
+private CA, point Node's standard variable `NODE_EXTRA_CA_CERTS` at the CA's
+PEM file. Node reads it once at startup; nothing in `main.ts` loads
+certificates or turns off verification. Exit codes:
 
 - `0`: every check passed.
-- `1`: a check failed, an unexpected error occurred, or the proxy is
-  unreachable. When it is unreachable, the example prints two lines (the URL,
-  plus a `--proxy`/`I6_PROXY_URL` hint) and no stack trace.
+- `1`: a check failed, an unexpected error occurred, or the platform could
+  not be reached (two lines: the URL with the error code, e.g.
+  `ECONNREFUSED` or `UNABLE_TO_VERIFY_LEAF_SIGNATURE`, plus a hint; no stack
+  trace).
 - `2`: bad arguments.
 
-Verified against the live platform: `All 10 checks passed.`, exit 0, in
-0.8 s. Against `http://127.0.0.1:1` it exits 1 in 0.2 s; against an
-unanswered address it exits 1 in 8.3 s.
+Output against the live platform (`https://localhost:38445`, exit 0, 2.2 s,
+most of it the retried `QuotaExceeded`; `http://127.0.0.1:38445` gives the
+same):
+
+```text
+echo: "hello i6" x1 style=plain
+  PASS echo defaults
+echo: "HELLO I6 HELLO I6 " x2 style=shout
+  PASS echo shout
+ForbiddenWord: word=secret (the message contains the forbidden word `secret`)
+  PASS ForbiddenWord.word
+QuotaExceeded: retry_after_ms=1000 attempts=3 backoff=1727 ms
+  PASS QuotaExceeded
+ValidationError: field=repeat reason=must be at least 1, got 0
+  PASS ValidationError
+transform: "DLR0W 6I"
+    [0] reverse  reverse                -> "dlrow 6i ,olleH"
+    [1] case     case upper             -> "DLROW 6I ,OLLEH"
+    [2] replace  replace "O" by "0"     -> "DLR0W 6I ,0LLEH"
+    [3] truncate truncate to 8          -> "DLR0W 6I"
+    stats: chars_in=15 chars_out=8 steps=4
+  PASS transform.result
+  PASS applied kinds
+  PASS applied outputs
+  PASS applied steps round-trip
+  PASS stats
+TooManySteps: max=16
+  PASS TooManySteps.max
+EmptyPattern: step_index=1
+  PASS EmptyPattern.step_index
+All 12 checks passed.
+```
+
+With nothing listening, the client retries `ECONNREFUSED` (3 attempts) and the
+example exits 1 after about 0.4 s. Without `NODE_EXTRA_CA_CERTS` it exits 1
+with `UNABLE_TO_VERIFY_LEAF_SIGNATURE` (not retried).
 
 ## Regenerate the clients
 
@@ -108,8 +147,8 @@ The tooling is in [`../tools/node`](../tools/node), outside this project:
 
 ```sh
 cd ../tools/node
-npm run fetch-model -- --proxy http://127.0.0.1:8080   # refresh ../model/i6-api.smithy.json (verbatim)
-npm run generate                                       # Gradle smithyBuild -> ../node/clients/<api>/
+NODE_EXTRA_CA_CERTS=/path/to/ca.pem npm run fetch-model -- https://localhost:8443   # refresh ../model/i6-api.smithy.json (verbatim)
+npm run generate                                                                     # Gradle smithyBuild -> ../node/clients/<api>/
 ```
 
 Then run `npm install` here, but only if a generated `package.json` changed
@@ -122,7 +161,7 @@ files.
 | --- | --- |
 | Node.js / npm | 24.22.2 / 11.19.1 |
 | smithy-typescript-codegen + smithy-aws-typescript-codegen | 0.56.0 (Smithy CLI 1.75.1, via `../model`) |
-| @smithy/core, @smithy/types, @smithy/node-http-handler | 3.43.3, 4.21.0, 4.14.2 |
+| @smithy/core, @smithy/types, @smithy/node-http-handler | 3.43.3, 4.21.0, 4.14.2 (dependencies of the generated packages) |
 | @aws-sdk/core (restJson1 protocol), tslib | 3.982.2, 2.9.1 |
 | TypeScript: example / generated packages | 7.1.2 / 5.8.3 |
 | @types/node: example / generated packages | 24.19.5 / 20.19.43 |
@@ -141,48 +180,73 @@ Generator settings, in
 - `requiredMemberMode: "strict"`: `@required` members are typed `string`, not
   `string | undefined`.
 
-## h2c
+## How the generated client behaves
 
-The proxy speaks HTTP/2 over cleartext with prior knowledge only. The
-generated `runtimeConfig.ts` defaults to `NodeHttpHandler` (HTTP/1.1), and
-the live proxy rejects that with an unmodeled error:
-`http_version_not_supported "This server only speaks HTTP/2 with prior
-knowledge (h2c). …"`, status 505. The supported hook is the client's
-`requestHandler` option.
+**Transport.** The generated `runtimeConfig.ts` uses `NodeHttpHandler` from
+`@smithy/node-http-handler`, which is `node:https` / `node:http`. It offers
+no ALPN, so it speaks HTTP/1.1 over TLS on `https://` and cleartext HTTP/1.1
+on `http://`. The model's restJson1 `http: ["h2", "http/1.1"]` list is not
+used (see [Findings](#findings)). Certificates are checked against Node's
+default store plus `NODE_EXTRA_CA_CERTS`. The default handler sets no connect
+timeout: against an address that never answers, each of the 3 attempts waits
+for the OS TCP timeout. Passing options, not a handler, keeps the default
+handler and bounds that: `new EchoAlpha({ endpoint, requestHandler: {
+connectionTimeout: 2_000 } })` fails after about 6 s with `TimeoutError`.
+No sockets need closing at the end: idle keep-alive sockets do not hold the
+process open.
 
-`NodeHttp2Handler` from `@smithy/node-http-handler` works unchanged: for an
-`http://` endpoint it calls `http2.connect("http://host:port")`, which is h2c.
-One more thing is needed. Node does not abort a TCP connect that is still
-pending when its HTTP/2 session is destroyed. After a timeout against a host
-that never answers, the process would print the error and then hang for
-minutes. `main.ts` therefore opens the sockets through the handler's
-`nodeHttp2ConnectOptions.createConnection` option and destroys them at the
-end.
+**Typed errors.** One class per error shape, each a subclass of the
+package's `EchoAlphaServiceException` / `EchoBetaServiceException` with the
+modeled members as fields (`word`, `retry_after_ms`, `field`/`reason`, `max`,
+`step_index`) and `$metadata.httpStatusCode`. `instanceof` works for every
+one. The error is chosen by the `x-amzn-errortype` header, else the body's
+`code`, never by status alone, so the 400 (`ValidationError`, `BadRequest`,
+`TooManySteps`) and 422 (`ForbiddenWord`/`OutputTooLarge`,
+`EmptyPattern`/`ResultTooLarge`) collisions do not matter. A response with
+neither becomes the base class with `name: "Unknown"`. Each package has its
+own copy of the shared `i6#…` errors, so check `ValidationError` against the
+package whose client threw it.
 
-Fast failure uses only supported options: `maxAttempts: 2` (default 3) and
-`requestTimeout` (4 s without activity per attempt).
+**@retryable.** `QuotaExceeded` gets `$retryable = {}`. The standard retry
+strategy (default 3 attempts) retries it: HTTP 429 classifies it as a
+throttling error, and `$retryable` alone would make it a transient one.
+Observed live: `$metadata.attempts` 3, `totalRetryDelay` 1.4–2.1 s, and three
+429 lines in the proxy log 0.6 s and 1.2 s apart. The backoff is jittered
+exponential (random × 1 s, then random × 2 s for throttling). The client
+honours a `Retry-After` / `x-amz-retry-after` header, but not the body's
+`retry_after_ms`.
 
-## Typed errors
+**Enums** are a `const` object (`EchoStyle.SHOUT === "shout"`) plus a union
+of string literals. Values the client doesn't know pass through unchanged as
+plain strings (`"loud"` stays `"loud"`), although the type claims otherwise.
 
-The proxy answers `repeat: 0` with HTTP 400, header
-`x-amzn-errortype: BadRequest`, and body `{"code","message"}`. The client
-throws the generated `BadRequest` class (shape `i6#BadRequest`) with
-`err.code`, `err.message` and `err.$metadata.httpStatusCode`. It does not
-check `@range` before sending, and TypeScript cannot either: `repeat` is
-`number`.
+**Unions** are objects with exactly one member set. An unknown variant in a
+response becomes `{ $unknown: ["rot13", { … }] }`. Sending `$unknown` writes
+it back as `{"rot13": …}`, which the platform rejects with `ValidationError`.
+
+**Maps** become `Record<string, number>`. `Long` and `Integer` map to
+`number`, so values above 2^53−1 lose precision.
+
+**Defaults and constraints.** Members with a model `@default` are optional in
+the input types and omitted when unset (the request body is just
+`{"message": …}`); the server applies the defaults. `@range` and `@length` are
+not checked client-side: `repeat: 0` and a 10 001-character message reach the
+server and come back as `ValidationError`.
 
 ## Findings
 
-**Caused by the served model:** none. The Smithy build validates the model
-(`SUCCESS: Validated 919 shapes`), the generated packages compile without
-diagnostics, and every operation and modeled error works over the wire.
+**Caused by the served model:** none. Every operation, enum, union, map and
+modeled error works over the wire.
 
 **Generator-only:**
 
-1. **The restJson1 `"http": ["h2c"]` list is ignored.**
-   smithy-aws-typescript-codegen (`AddHttp2Dependency`) switches the default
-   handler to `NodeHttp2Handler` only if the list contains `"h2"`. Users have
-   to inject the handler themselves.
+1. **The restJson1 `http` list is ignored.** smithy-aws-typescript-codegen
+   0.56.0 (`AddHttp2Dependency.isHttp2Applicable`) and smithy-typescript-codegen
+   (`integration.AddHttp2Dependency.requiresHttp2ForEventStreams`) switch the
+   default handler to `NodeHttp2Handler` only when the protocol trait's
+   **`eventStreamHttp`** list contains `"h2"`; neither reads `http`. So
+   `"http": ["h2", "http/1.1"]` leaves the default at `NodeHttpHandler`
+   (HTTP/1.1). That is harmless now that the platform also speaks HTTP/1.1.
 2. **AWS behaviour in a non-AWS client.** Every request sends
    `x-amz-user-agent: aws-sdk-js/0.1.0`, `amz-sdk-invocation-id` and
    `amz-sdk-request`. The client reads `AWS_MAX_ATTEMPTS`, `AWS_RETRY_MODE`
@@ -198,5 +262,5 @@ diagnostics, and every operation and modeled error works over the wire.
    `premove`, TypeScript 5.8, `@types/node` 20) bring in 3 moderate
    `npm audit` advisories (`downlevel-dts` → `shelljs` → `glob`,
    GHSA-c6wh-w8c3-cv3g). None are runtime dependencies.
-6. **Model `@default` values are not available at runtime**, and
-   `Long`/`Integer` map to `number`, which loses precision above 2^53−1.
+6. **Unknown enum values are typed as known ones** (see Enums), and
+   **`Long` loses precision** above 2^53−1.

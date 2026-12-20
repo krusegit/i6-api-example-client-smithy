@@ -1,49 +1,36 @@
-// Refreshes the model snapshot: GET <proxy>/smithy.json over HTTP/2 cleartext
-// (prior knowledge) and write the body byte for byte to model/i6-api.smithy.json.
+// Refreshes the model snapshot: GET <base>/smithy.json with Node's built-in
+// fetch and write the body byte for byte to model/i6-api.smithy.json.
 //
-//   npm run fetch-model -- [--proxy URL]   (default: $I6_PROXY_URL, else http://127.0.0.1:8080)
+//   npm run fetch-model -- [BASE_URL]   (default: $I6_BASE_URL, else https://localhost:8443)
+//
+// For a private CA, start Node with NODE_EXTRA_CA_CERTS=/path/to/ca.pem.
 import { writeFile } from "node:fs/promises";
-import { connect } from "node:http2";
 import { fileURLToPath } from "node:url";
 
 const SNAPSHOT = fileURLToPath(new URL("../../model/i6-api.smithy.json", import.meta.url));
 
 const args = process.argv.slice(2);
-const proxy = args[0] === "--proxy" ? args[1] : process.env.I6_PROXY_URL || "http://127.0.0.1:8080";
-if (proxy === undefined || args.length > (args[0] === "--proxy" ? 2 : 0) || !URL.canParse(proxy)) {
-  console.error("usage: npm run fetch-model -- [--proxy URL]");
+const baseUrl = args[0] ?? (process.env.I6_BASE_URL || "https://localhost:8443");
+if (args.length > 1 || baseUrl.startsWith("-") || !URL.canParse(baseUrl)) {
+  console.error("usage: npm run fetch-model -- [BASE_URL]");
   process.exit(2);
 }
-const url = new URL(`${proxy.replace(/\/+$/, "")}/smithy.json`);
+const url = new URL(`${baseUrl.replace(/\/+$/, "")}/smithy.json`);
 
-function get(): Promise<{ status: number; body: Buffer }> {
-  return new Promise((resolve, reject) => {
-    const session = connect(url.origin);
-    const fail = (err: Error) => {
-      session.destroy();
-      reject(err);
-    };
-    session.on("error", fail);
-    session.setTimeout(10_000, () => fail(new Error("no response within 10 s")));
-    const stream = session.request({ ":path": url.pathname, accept: "application/json" });
-    const chunks: Buffer[] = [];
-    let status = 0;
-    stream.on("response", (headers) => (status = Number(headers[":status"])));
-    stream.on("data", (chunk: Buffer) => chunks.push(chunk));
-    stream.on("error", fail);
-    stream.on("end", () => {
-      session.close();
-      resolve({ status, body: Buffer.concat(chunks) });
-    });
-  });
-}
-
-let response: { status: number; body: Buffer };
+let response: Response;
+let body: Buffer;
 try {
-  response = await get();
+  response = await fetch(url, {
+    headers: { accept: "application/json" },
+    signal: AbortSignal.timeout(10_000),
+  });
+  body = Buffer.from(await response.arrayBuffer());
 } catch (err) {
-  console.error(`error: cannot reach the i6 proxy at ${proxy}: ${(err as Error).message}`);
-  console.error("hint: start the platform, or pass --proxy URL / set I6_PROXY_URL");
+  // fetch wraps network and TLS failures in a TypeError whose `cause` says why.
+  const cause = err instanceof Error && err.cause instanceof Error ? err.cause : err;
+  const reason = cause instanceof Error && "code" in cause ? String(cause.code) : String(cause);
+  console.error(`error: cannot reach the i6 platform at ${baseUrl}: ${reason}`);
+  console.error("hint: pass BASE_URL or set I6_BASE_URL; for a private CA set NODE_EXTRA_CA_CERTS=/path/to/ca.pem");
   process.exit(1);
 }
 if (response.status !== 200) {
@@ -52,7 +39,7 @@ if (response.status !== 200) {
 }
 let doc: unknown;
 try {
-  doc = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(response.body));
+  doc = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(body));
 } catch {
   doc = undefined;
 }
@@ -60,5 +47,5 @@ if (typeof doc !== "object" || doc === null || Array.isArray(doc) || !("smithy" 
   console.error(`error: ${url} is not a JSON object with a top-level "smithy" key`);
   process.exit(1);
 }
-await writeFile(SNAPSHOT, response.body);
-console.log(`wrote ${response.body.byteLength} bytes from ${url} to ${SNAPSHOT}`);
+await writeFile(SNAPSHOT, body);
+console.log(`wrote ${body.byteLength} bytes from ${url} to ${SNAPSHOT}`);

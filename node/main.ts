@@ -1,42 +1,37 @@
-// Calls echo-alpha and echo-beta through the i6 proxy with the clients that
-// smithy-typescript generated from the platform's Smithy model.
+// Calls echo-alpha and echo-beta through the i6 proxy with the TypeScript
+// clients that smithy-typescript generated from the platform's Smithy model.
 //
-//   node main.ts [--proxy URL]   (default: $I6_PROXY_URL, else http://127.0.0.1:8080)
-import { connect, type Socket } from "node:net";
-import { BadRequest, EchoAlpha, type EchoInput } from "@i6-example/echo-alpha-client";
-import { EchoBeta, type ReverseInput } from "@i6-example/echo-beta-client";
-import { NodeHttp2Handler } from "@smithy/node-http-handler";
+//   node main.ts [BASE_URL]   (default: $I6_BASE_URL, else https://localhost:8443)
+//
+// The clients use their default HTTP stack (node:https / node:http, HTTP/1.1).
+// To trust a private CA, start Node with NODE_EXTRA_CA_CERTS=/path/to/ca.pem.
+import {
+  EchoAlpha,
+  EchoAlphaServiceException,
+  EchoStyle,
+  ForbiddenWord,
+  QuotaExceeded,
+  ValidationError,
+} from "@i6-example/echo-alpha-client";
+import {
+  CaseStyle,
+  EchoBeta,
+  EchoBetaServiceException,
+  EmptyPattern,
+  StepKind,
+  TooManySteps,
+  type TransformUnion,
+} from "@i6-example/echo-beta-client";
 
 const args = process.argv.slice(2);
-const proxy = args[0] === "--proxy" ? args[1] : process.env.I6_PROXY_URL || "http://127.0.0.1:8080";
-if (proxy === undefined || args.length > (args[0] === "--proxy" ? 2 : 0) || !URL.canParse(proxy)) {
-  console.error("usage: node main.ts [--proxy URL]");
+const baseUrl = args[0] ?? (process.env.I6_BASE_URL || "https://localhost:8443");
+if (args.length > 1 || baseUrl.startsWith("-") || !URL.canParse(baseUrl)) {
+  console.error("usage: node main.ts [BASE_URL]");
   process.exit(2);
 }
 
-// The proxy speaks only HTTP/2 over cleartext with prior knowledge (h2c). The
-// generated client defaults to NodeHttpHandler (HTTP/1.1, answered with 505),
-// so we pass NodeHttp2Handler: for an http:// endpoint it calls
-// http2.connect("http://..."), which is h2c. We open its sockets ourselves
-// only to destroy them at the end: Node does not abort a TCP connect that is
-// still pending when the HTTP/2 session is destroyed, so after a timeout
-// against a host that never answers, the process would otherwise hang.
-const sockets: Socket[] = [];
-const requestHandler = new NodeHttp2Handler({
-  requestTimeout: 4_000, // give up on an attempt after 4 s without activity
-  nodeHttp2ConnectOptions: {
-    createConnection: (url: URL) => {
-      const socket = connect(Number(url.port) || 80, url.hostname.replace(/^\[|\]$/g, ""));
-      sockets.push(socket);
-      return socket;
-    },
-  },
-});
-// One handler for both clients: both APIs share one HTTP/2 connection.
-// maxAttempts 2 (default 3) keeps a dead proxy from blocking more than ~8 s.
-const config = { endpoint: proxy, requestHandler, maxAttempts: 2 };
-const alpha = new EchoAlpha(config);
-const beta = new EchoBeta(config);
+const alpha = new EchoAlpha({ endpoint: baseUrl });
+const beta = new EchoBeta({ endpoint: baseUrl });
 
 let checks = 0;
 let failed = 0;
@@ -48,59 +43,126 @@ function check(name: string, actual: unknown, expected: unknown): void {
   console.log(`  ${ok ? "PASS" : "FAIL"} ${name}${detail}`);
 }
 
-try {
-  const alphaInfo = await alpha.info();
-  console.log(`echo-alpha info: ${alphaInfo.name} ${alphaInfo.version}`);
-  check("echo-alpha info.name", alphaInfo.name, "echo-alpha");
-
-  const echoRequest: EchoInput = { message: "hello i6 ", repeat: 3 };
-  const echo = await alpha.echo(echoRequest);
-  console.log(`echo: ${JSON.stringify(echo.message)} repeated=${echo.repeated}`);
-  check("echo.message", echo.message, "hello i6 hello i6 hello i6 ");
-  check("echo.repeated", echo.repeated, 3);
-  check("echo.served_by", echo.served_by, "echo-alpha");
-
-  const betaInfo = await beta.info();
-  console.log(`echo-beta info: ${betaInfo.name} ${betaInfo.version}`);
-  check("echo-beta info.name", betaInfo.name, "echo-beta");
-
-  const text = "Grüße, i6 ✓";
-  const reverseRequest: ReverseInput = { text, tags: ["demo", "ünïcode"], uppercase: true };
-  const reversed = await beta.reverse(reverseRequest);
-  console.log(`reverse: ${JSON.stringify(reversed.reversed)} char_count=${reversed.char_count}`);
-  // Reversed by Unicode scalar value ([...text]), then uppercased: "✓ 6I ,ESSÜRG"
-  // ("ß" becomes "SS"). char_count counts the input's scalar values: 11.
-  check("reverse.reversed", reversed.reversed, [...text].reverse().join("").toUpperCase());
-  check("reverse.tags", reversed.tags, reverseRequest.tags);
-  check("reverse.char_count", reversed.char_count, [...text].length);
-  check("reverse.served_by", reversed.served_by, "echo-beta");
-
-  // Typed error: repeat 0 breaks the model's @range(min: 1). The client does
-  // not validate constraints, so the server answers 400 and the client throws
-  // the generated BadRequest class with the modeled `code` and `message`.
+// Runs `call`, which must fail with the generated error class `type`, and
+// returns that error. Any other error propagates to the handler at the bottom.
+async function expectError<E extends Error>(
+  type: abstract new (...args: never[]) => E,
+  call: () => Promise<unknown>,
+): Promise<E | undefined> {
   try {
-    await alpha.echo({ message: "hello i6", repeat: 0 });
-    check("echo(repeat: 0) throws BadRequest", "no error", "BadRequest");
+    await call();
   } catch (err) {
-    if (!(err instanceof BadRequest)) throw err;
-    console.log(`BadRequest: code=${err.code} message=${JSON.stringify(err.message)}`);
-    check("BadRequest HTTP status", err.$metadata.httpStatusCode, 400);
+    if (err instanceof type) return err;
+    throw err;
+  }
+  check(`throws ${type.name}`, "no error", type.name);
+  return undefined;
+}
+
+// A union value has exactly one member set; variants this client doesn't
+// know (added to the API later) arrive as `$unknown: [name, value]`.
+function describe(step: TransformUnion): string {
+  if (step.reverse !== undefined) return "reverse";
+  if (step.case !== undefined) return `case ${step.case.style}`;
+  if (step.replace !== undefined) return `replace ${JSON.stringify(step.replace.from)} by ${JSON.stringify(step.replace.to)}`;
+  if (step.truncate !== undefined) return `truncate to ${step.truncate.max_chars}`;
+  return `unknown step ${step.$unknown?.[0]}`;
+}
+
+async function echoExamples(): Promise<void> {
+  // Only `message` is set: the client omits `repeat` and `style`, and the
+  // server applies the model's defaults (1, "plain").
+  const plain = await alpha.echo({ message: "hello i6" });
+  console.log(`echo: ${JSON.stringify(plain.message)} x${plain.repeated} style=${plain.style}`);
+  check("echo defaults", [plain.message, plain.repeated, plain.style], ["hello i6", 1, EchoStyle.PLAIN]);
+
+  // Enums are string constants plus a string-literal union type.
+  const shout = await alpha.echo({ message: "hello i6 ", repeat: 2, style: EchoStyle.SHOUT });
+  console.log(`echo: ${JSON.stringify(shout.message)} x${shout.repeated} style=${shout.style}`);
+  check("echo shout", [shout.message, shout.style], ["HELLO I6 HELLO I6 ", EchoStyle.SHOUT]);
+
+  const forbidden = await expectError(ForbiddenWord, () => alpha.echo({ message: "top Secret plan" }));
+  if (forbidden) {
+    console.log(`ForbiddenWord: word=${forbidden.word} (${forbidden.message})`);
+    check("ForbiddenWord.word", forbidden.word, "secret");
   }
 
+  // QuotaExceeded is @retryable (and HTTP 429), so the client's default
+  // retry strategy (standard mode, 3 attempts) retries it before throwing.
+  // `$metadata` reports the attempts and the total backoff; the backoff is
+  // the client's own jittered delay, the body's `retry_after_ms` is not read.
+  const quota = await expectError(QuotaExceeded, () => alpha.echo({ message: "trigger:quota" }));
+  if (quota) {
+    const { attempts, totalRetryDelay } = quota.$metadata;
+    console.log(`QuotaExceeded: retry_after_ms=${quota.retry_after_ms} attempts=${attempts} backoff=${totalRetryDelay} ms`);
+    check("QuotaExceeded", [quota.retry_after_ms, attempts], [1000, 3]);
+  }
+
+  // The client does not check @range, so the server rejects repeat 0.
+  const invalid = await expectError(ValidationError, () => alpha.echo({ message: "hi", repeat: 0 }));
+  if (invalid) {
+    console.log(`ValidationError: field=${invalid.field} reason=${invalid.reason}`);
+    check("ValidationError", [invalid.field, invalid.reason], ["repeat", "must be at least 1, got 0"]);
+  }
+}
+
+async function transformExamples(): Promise<void> {
+  const steps: TransformUnion[] = [
+    { reverse: {} },
+    { case: { style: CaseStyle.UPPER } },
+    { replace: { from: "O", to: "0" } },
+    { truncate: { max_chars: 8 } },
+  ];
+  const out = await beta.transform({ text: "Hello, i6 world", steps });
+  console.log(`transform: ${JSON.stringify(out.result)}`);
+  for (const applied of out.applied) {
+    console.log(`    [${applied.step_index}] ${applied.kind.padEnd(8)} ${describe(applied.step).padEnd(22)} -> ${JSON.stringify(applied.output)}`);
+  }
+  // `stats` is a Smithy map<string, long>: a plain Record<string, number>.
+  console.log(`    stats: ${Object.entries(out.stats).map(([k, v]) => `${k}=${v}`).join(" ")}`);
+  check("transform.result", out.result, "DLR0W 6I");
+  check(
+    "applied kinds",
+    out.applied.map((a) => a.kind),
+    [StepKind.REVERSE, StepKind.CASE, StepKind.REPLACE, StepKind.TRUNCATE],
+  );
+  check(
+    "applied outputs",
+    out.applied.map((a) => a.output),
+    ["dlrow 6i ,olleH", "DLROW 6I ,OLLEH", "DLR0W 6I ,0LLEH", "DLR0W 6I"],
+  );
+  check("applied steps round-trip", out.applied.map((a) => a.step), steps);
+  check("stats", out.stats, { chars_in: 15, chars_out: 8, steps: 4 });
+
+  const seventeen: TransformUnion[] = Array.from({ length: 17 }, () => ({ reverse: {} }));
+  const tooMany = await expectError(TooManySteps, () => beta.transform({ text: "abc", steps: seventeen }));
+  if (tooMany) {
+    console.log(`TooManySteps: max=${tooMany.max}`);
+    check("TooManySteps.max", tooMany.max, 16);
+  }
+
+  const emptyPattern: TransformUnion[] = [{ reverse: {} }, { replace: { from: "", to: "x" } }];
+  const empty = await expectError(EmptyPattern, () => beta.transform({ text: "abc", steps: emptyPattern }));
+  if (empty) {
+    console.log(`EmptyPattern: step_index=${empty.step_index}`);
+    check("EmptyPattern.step_index", empty.step_index, 1);
+  }
+}
+
+try {
+  await echoExamples();
+  await transformExamples();
   console.log(failed ? `${failed} of ${checks} checks FAILED.` : `All ${checks} checks passed.`);
 } catch (err) {
   failed++;
-  // Errors the service answered carry an HTTP status; without one, the
-  // request never got a response (proxy down, wrong URL, timeout).
-  if ((err as { $metadata?: { httpStatusCode?: number } }).$metadata?.httpStatusCode) {
-    console.error(`error: unexpected ${String(err)}`);
+  if (err instanceof EchoAlphaServiceException || err instanceof EchoBetaServiceException) {
+    // The platform answered, but not as this example expects.
+    console.error(`error: unexpected ${err.name} (HTTP ${err.$metadata.httpStatusCode}): ${err.message}`);
   } else {
-    console.error(`error: cannot reach the i6 proxy at ${proxy}: ${(err as Error).message}`);
-    console.error("hint: start the platform, or pass --proxy URL / set I6_PROXY_URL");
+    // No answer: platform down, wrong URL, or an untrusted TLS certificate.
+    const reason = err instanceof Error && "code" in err ? String(err.code) : String(err);
+    console.error(`error: cannot reach the i6 platform at ${baseUrl}: ${reason}`);
+    console.error("hint: pass BASE_URL or set I6_BASE_URL; for a private CA set NODE_EXTRA_CA_CERTS=/path/to/ca.pem");
   }
-} finally {
-  alpha.destroy(); // closes the shared HTTP/2 session
-  beta.destroy();
-  for (const socket of sockets) socket.destroy();
 }
 process.exitCode = failed ? 1 : 0;
