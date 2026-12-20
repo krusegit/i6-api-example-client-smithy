@@ -5,15 +5,16 @@ i6 platform through clients [smithy-rs](https://github.com/smithy-lang/smithy-rs
 generated from the platform's Smithy model. Both use the generated crates'
 **default HTTP stack**, with nothing custom in the transport.
 
-- [`idiomatic/src/main.rs`](idiomatic/src/main.rs) (254 lines) is written the way
+- [`idiomatic/src/main.rs`](idiomatic/src/main.rs) (298 lines) is written the way
   most Rust code is: `?`, `assert_eq!`, `expect`, `match` with a `panic!` arm, and
   default lints.
-- [`functional/src/main.rs`](functional/src/main.rs) (300 lines) has a functional
+- [`functional/src/main.rs`](functional/src/main.rs) (299 lines) has a functional
   core and an imperative shell. The cases are data (`Case(name, Call, expected
-  Seen, attempts)`). Pure functions turn each reply into a `Seen` value, using an
-  exhaustive `match` on the generated `EchoError` and `TransformError`, then judge
-  and render the report. The async shell (`send`, `main`) only does I/O. It uses
-  strict lints, with no `unwrap`, `expect`, `panic` or indexing.
+  Seen, attempts)`). Pure functions turn each reply into a `Seen` value, matching
+  the generated `EchoError` and `TransformError` on the variants they check and
+  reading any other error by its wire code and message, then judge and render the
+  report. The async shell (`send`, `main`) only does I/O. It uses strict lints,
+  with no `unwrap`, `expect`, `panic` or indexing.
 
 Each one runs the same calls:
 
@@ -24,8 +25,13 @@ Each one runs the same calls:
    `stats` map;
 3. the typed errors, each one arriving as a variant of the generated error enum:
    `ForbiddenWord` (`word`), `QuotaExceeded` (`retry_after_ms`, plus how many
-   attempts the retry strategy made), `ValidationError` (`repeat: 0`; `field` and
-   `reason`), `TooManySteps` (17 steps; `max`) and `EmptyPattern` (`step_index`).
+   attempts the retry strategy made and when), `ValidationError` (`field` and
+   `reason`) for `repeat: 0`, for 17 steps and for an empty `replace.from` in
+   step 1, and `ResultTooLarge` (`step_index`, `max_chars`) for two steps that
+   each multiply the text by 64;
+4. an error the operation doesn't model: `info` through a client whose base URL
+   ends in `//`, so it requests `//echo-alpha/info`. The platform answers 400
+   `ValidationError` (empty path segment), and `Info` declares no 400.
 
 `idiomatic` against `https://localhost:8443`:
 
@@ -41,10 +47,12 @@ transform: "DLR0W 6I"
   stats {"chars_in": 15, "chars_out": 8, "steps": 4}
 ForbiddenWord: word="secret" (the message contains the forbidden word `secret`)
 QuotaExceeded: retry_after_ms=1000
-  3 attempts, sent at [0, 22, 38] ms
+  3 attempts, sent at [0, 52, 84] ms, gave up after 88 ms
 ValidationError: field="repeat" reason="must be at least 1, got 0"
-TooManySteps: max=16
-EmptyPattern: step_index=0
+ValidationError: field="steps" reason="must have at most 16 items"
+ValidationError: field="steps[1].replace.from" reason="must be at least 1 characters long"
+ResultTooLarge: step_index=1 max_chars=10000
+unhandled error (ValidationError): code=Some("ValidationError") message=Some("empty path segment") field=""
 All checks passed.
 ```
 
@@ -62,11 +70,13 @@ transform: "DLR0W 6I"
   stats {"chars_in": 15, "chars_out": 8, "steps": 4}
 echo secret: ForbiddenWord("secret")
 echo quota: QuotaExceeded(1000)
-  3 attempts, sent at [0, 20, 34] ms
+  3 attempts, sent at [0, 22, 86] ms
 echo repeat=0: ValidationError("repeat", "must be at least 1, got 0")
-transform 17 steps: TooManySteps(16)
-transform replace "": EmptyPattern(0)
-8 of 8 checks passed.
+transform 17 steps: ValidationError("steps", "must have at most 16 items")
+transform replace "": ValidationError("steps[1].replace.from", "must be at least 1 characters long")
+transform too large: ResultTooLarge(1, 10000)
+info at <base>//: Error("ValidationError", "empty path segment")
+10 of 10 checks passed.
 ```
 
 ## The idiomatic example
@@ -116,6 +126,19 @@ match err.into_service_error() {
     EchoError::QuotaExceeded(e) => println!("retry_after_ms={}", e.retry_after_ms()),
     other => panic!("expected QuotaExceeded, got {other:?}"),
 }
+
+// An error `Info` doesn't model lands in the enum's catch-all, with its code and message.
+let config = alpha.config().to_builder().endpoint_url(format!("{base_url}//"));
+let typo = i6_echo_alpha::Client::from_conf(config.build());
+match typo.info().send().await.expect_err("accepted").into_service_error() {
+    modeled @ (InfoError::NotFound(_) | InfoError::InternalError(_)) => panic!("{modeled:?}"),
+    unmodeled => {
+        assert_eq!(unmodeled.code(), Some("ValidationError")); // ProvideErrorMetadata
+        let source = unmodeled.source().expect("the decoded error");
+        let typed: &ValidationError = source.downcast_ref().expect("a ValidationError");
+        assert_eq!(typed.reason(), "empty path segment");
+    }
+}
 ```
 
 ## The functional example
@@ -127,6 +150,7 @@ and pure functions read the result:
 Case("echo secret", echo("top Secret plan", None, None), Seen::ForbiddenWord("secret".to_owned()), 1),
 // @retryable: 3 attempts, with the strategy's own backoff (`Retry-After` isn't read).
 Case("echo quota", echo("trigger:quota", None, None), Seen::QuotaExceeded(1000), 3),
+Case("info at <base>//", Call::InfoTypo, error("ValidationError", "empty path segment"), 1),
 
 async fn send((alpha, beta): &(Alpha, Beta), call: Call) -> Result<Seen, String> {
     match call {
@@ -146,15 +170,22 @@ fn echo_error(error: &EchoError) -> Seen {
         EchoError::ForbiddenWord(e) => Seen::ForbiddenWord(e.word().to_owned()),
         EchoError::QuotaExceeded(e) => Seen::QuotaExceeded(e.retry_after_ms()),
         EchoError::ValidationError(e) => invalid(e.field(), e.reason()),
-        EchoError::OutputTooLarge(e) => Seen::Other(e.to_string()),
-        // ... every other modeled error ...
-        unmodeled => Seen::Other(format!("unmodeled error: {}", chain(unmodeled))),
+        other => error_seen(other), // NotFound, InternalError, ... and the catch-all
     }
+}
+
+fn error_seen(error: &impl ProvideErrorMetadata) -> Seen {
+    let (code, message) = (error.code().unwrap_or_default(), error.message());
+    Seen::Error(code.to_owned(), message.unwrap_or_default().to_owned())
 }
 ```
 
 `observe` maps `SdkError::ServiceError` to the typed error, and
 `DispatchFailure`/`TimeoutError` (no HTTP response) to "platform unreachable".
+`Info` goes straight to `error_seen`: `InfoError` has no `ValidationError`
+variant, so a `ValidationError` code there can only come through the catch-all.
+`parse_config` trims trailing slashes from the base URL; the `<base>//` client
+is built on purpose, from the same config.
 The case table is `#[rustfmt::skip]` so that each case stays on one line.
 
 `functional/Cargo.toml` has its own `[lints]` table: the platform workspace's
@@ -275,13 +306,26 @@ By inspection of the generated code unless marked *observed live*.
 - **Typed errors:** each operation gets an error enum with one variant per
   modeled error shape (`EchoError::ForbiddenWord(ForbiddenWord)`, ...), each
   with typed accessors (`word()`, `retry_after_ms()`, `field()`/`reason()`,
-  `max()`, `step_index()`). The variant is chosen by the error code from
-  `x-amzn-errortype` (falling back to the body's `code` or `__type`), never by status. So
-  the 400 collision (ValidationError, BadRequest, TooManySteps) and the 422
-  collisions (ForbiddenWord/OutputTooLarge, EmptyPattern/ResultTooLarge) don't
-  matter: *observed live*, every case arrives as the right variant. The enums are
-  `#[non_exhaustive]` and have a deprecated `Unhandled` variant, so an exhaustive
-  `match` still needs a `_` arm.
+  `step_index()`/`max_chars()`). The variant is chosen by the error code from
+  `x-amzn-errortype` (falling back to the body's `code` or `__type`), never by
+  status; with one error type per status per operation there are no collisions
+  left anyway. *Observed live*, every case arrives as the right variant. The
+  enums are `#[non_exhaustive]` and have a deprecated `Unhandled` variant, so an
+  exhaustive `match` still needs a `_` arm.
+- **Unmodeled errors:** an error code the operation doesn't declare becomes
+  the enum's catch-all (`InfoError::Unhandled`, deprecated to match on by
+  name, so reach it through `_`). It keeps the wire code and message:
+  `code()`/`message()` (from `ProvideErrorMetadata`) give `ValidationError` and
+  the message, `Display` gives `unhandled error (ValidationError)`. The
+  generated deserializer also looks the code up in the service-wide error
+  registry, so when the service models that error for another operation, the
+  typed error is decoded and attached as `source()`: *observed live*, a
+  `downcast_ref::<ValidationError>()` gives `field: ""`, `reason: "empty path
+  segment"`. Triggered with a base URL ending in `//`: smithy-rs strips one
+  trailing `/` from the endpoint path before appending the operation path, so
+  `<base>/` is harmless (*observed live*: every check passes with
+  `https://localhost:8443/`), but `<base>//` sends `GET //echo-alpha/info`,
+  which the platform rejects with a 400 that `Info` doesn't declare.
 - **Enums** (`EchoStyle`, `CaseStyle`, `StepKind`) are `#[non_exhaustive]` with
   `Unknown(UnknownVariantValue)` (deprecated to match on, opaque, but
   `as_str()`/`Display` give the raw value). *Observed offline* against a stub
@@ -301,8 +345,10 @@ By inspection of the generated code unless marked *observed live*.
   was `{"message":"hi"}`, and the server applied `repeat` 1 and `style` plain.
   On output, the members are plain values (`repeated: i64`, `style: EchoStyle`).
 - **Constraints:** none are checked on the client. `@range` (`repeat: 0`),
-  `@length` (a 10001-character `message`) and even `@required` (no `message`;
-  the body was `{}`) all reach the server and come back as `ValidationError`.
+  `@length` (a 10001-character `message`, 17 `steps`, an empty `replace.from`)
+  and even `@required` (no `message`; the body was `{}`) all reach the server
+  and come back as `ValidationError`, with `field` naming the member
+  (`steps[1].replace.from`).
   Only nested structures with required members (`Case`, `Replace`, `Truncate`)
   have a fallible `build()`.
 - **@retryable:** generic (non-AWS) smithy-rs clients default to
@@ -311,12 +357,13 @@ By inspection of the generated code unless marked *observed live*.
   and `TransientErrorClassifier`, so `QuotaExceeded` (429, `@retryable`,
   `ErrorKind::ClientError`) is retried. *Observed live* via the interceptor
   (corroborated by three `POST /echo-alpha/echo 429` lines in the proxy log):
-  3 attempts, then the error. The gaps were 14 to 31 ms before the 2nd attempt
-  and 14 to 101 ms before the 3rd, over seven runs. That matches Retry
+  3 attempts, then the error. Over ten runs the gaps were 6 to 53 ms before
+  the 2nd attempt and 29 to 98 ms before the 3rd, and the error came back 48
+  to 152 ms after the call started. That matches Retry
   Behavior 2.1 for non-throttling errors (selected by `BehaviorVersion::latest()`):
   a 50 ms base doubling per attempt, with full jitter. `retry_after_ms` in the
   body is not read, and neither is the `Retry-After: 1` header the platform
-  now sends with it (re-measured live: still 3 attempts, all within ~50–140 ms).
+  sends with it.
   The only explicit delay smithy-rs knows is the AWS `x-amz-retry-after`
   header, and its classifier isn't registered for a generic client; no
   classifier reads `Retry-After`. So the client retries inside the 1000 ms the

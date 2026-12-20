@@ -4,7 +4,7 @@ impl super::Client {
     ///
     /// - The fluent builder is configurable:
     ///   - [`message(impl Into<String>)`](crate::operation::echo::builders::EchoFluentBuilder::message) / [`set_message(Option<String>)`](crate::operation::echo::builders::EchoFluentBuilder::set_message):<br>required: **true**<br>Text to echo, at most 10000 characters. Exactly `trigger:quota` fails with `QuotaExceeded`; the words `forbidden`, `secret` and `classified` (any case) fail with `ForbiddenWord`.<br>
-    ///   - [`repeat(i32)`](crate::operation::echo::builders::EchoFluentBuilder::repeat) / [`set_repeat(Option<i32>)`](crate::operation::echo::builders::EchoFluentBuilder::set_repeat):<br>required: **false**<br>How many times to repeat the message. The output must not exceed 100000 characters (`OutputTooLarge`).<br>
+    ///   - [`repeat(i32)`](crate::operation::echo::builders::EchoFluentBuilder::repeat) / [`set_repeat(Option<i32>)`](crate::operation::echo::builders::EchoFluentBuilder::set_repeat):<br>required: **false**<br>How many times to repeat the message. The output must not exceed 100000 characters (otherwise a `ValidationError` at `repeat`).<br>
     ///   - [`style(EchoStyle)`](crate::operation::echo::builders::EchoFluentBuilder::style) / [`set_style(Option<EchoStyle>)`](crate::operation::echo::builders::EchoFluentBuilder::set_style):<br>required: **false**<br>How the message is transformed before it is repeated.<br>
     /// - On success, responds with [`EchoOutput`](crate::operation::echo::EchoOutput) with field(s):
     ///   - [`message(String)`](crate::operation::echo::EchoOutput::message): The styled message repeated `repeated` times.

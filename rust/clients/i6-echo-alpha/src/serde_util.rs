@@ -17,18 +17,6 @@ pub(crate) fn validation_error_correct_errors(
     builder
 }
 
-pub(crate) fn bad_request_correct_errors(
-    mut builder: crate::types::error::builders::BadRequestBuilder,
-) -> crate::types::error::builders::BadRequestBuilder {
-    if builder.code.is_none() {
-        builder.code = Some(Default::default())
-    }
-    if builder.message.is_none() {
-        builder.message = Some(Default::default())
-    }
-    builder
-}
-
 pub(crate) fn not_found_correct_errors(
     mut builder: crate::types::error::builders::NotFoundBuilder,
 ) -> crate::types::error::builders::NotFoundBuilder {
@@ -124,24 +112,6 @@ pub(crate) fn forbidden_word_correct_errors(
     }
     if builder.word.is_none() {
         builder.word = Some(Default::default())
-    }
-    builder
-}
-
-pub(crate) fn output_too_large_correct_errors(
-    mut builder: crate::types::error::builders::OutputTooLargeBuilder,
-) -> crate::types::error::builders::OutputTooLargeBuilder {
-    if builder.code.is_none() {
-        builder.code = Some(Default::default())
-    }
-    if builder.message.is_none() {
-        builder.message = Some(Default::default())
-    }
-    if builder.max_chars.is_none() {
-        builder.max_chars = Some(Default::default())
-    }
-    if builder.requested_chars.is_none() {
-        builder.requested_chars = Some(Default::default())
     }
     builder
 }

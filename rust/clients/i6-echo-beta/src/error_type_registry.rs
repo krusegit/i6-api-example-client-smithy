@@ -14,18 +14,6 @@ pub(crate) static REGISTRY: ::std::sync::LazyLock<::aws_smithy_schema::registry:
                             ).with_serializable::<crate::types::error::BadGateway>(),
                 )
 .insert(
-                    crate::types::error::BadRequest::SCHEMA.shape_id().clone(),
-                    ::aws_smithy_schema::registry::RegistryEntry::new_error(
-                                crate::types::error::BadRequest::SCHEMA,
-                                |d: &mut dyn ::aws_smithy_schema::serde::ShapeDeserializer| -> ::std::result::Result<::aws_smithy_types::type_erasure::TypeErasedBox, ::aws_smithy_schema::serde::SerdeError> {
-                            ::std::result::Result::Ok(::aws_smithy_types::type_erasure::TypeErasedBox::new(crate::types::error::BadRequest::deserialize(d)?))
-                        },
-                                |d: &mut dyn ::aws_smithy_schema::serde::ShapeDeserializer| -> ::std::result::Result<::std::boxed::Box<dyn ::std::error::Error + ::std::marker::Send + ::std::marker::Sync>, ::aws_smithy_schema::serde::SerdeError> {
-                                    ::std::result::Result::Ok(::std::boxed::Box::new(crate::types::error::BadRequest::deserialize(d)?))
-                                },
-                            ).with_serializable::<crate::types::error::BadRequest>(),
-                )
-.insert(
                     crate::types::error::GatewayTimeout::SCHEMA.shape_id().clone(),
                     ::aws_smithy_schema::registry::RegistryEntry::new_error(
                                 crate::types::error::GatewayTimeout::SCHEMA,
@@ -110,18 +98,6 @@ pub(crate) static REGISTRY: ::std::sync::LazyLock<::aws_smithy_schema::registry:
                             ).with_serializable::<crate::types::error::ValidationError>(),
                 )
 .insert(
-                    crate::types::error::EmptyPattern::SCHEMA.shape_id().clone(),
-                    ::aws_smithy_schema::registry::RegistryEntry::new_error(
-                                crate::types::error::EmptyPattern::SCHEMA,
-                                |d: &mut dyn ::aws_smithy_schema::serde::ShapeDeserializer| -> ::std::result::Result<::aws_smithy_types::type_erasure::TypeErasedBox, ::aws_smithy_schema::serde::SerdeError> {
-                            ::std::result::Result::Ok(::aws_smithy_types::type_erasure::TypeErasedBox::new(crate::types::error::EmptyPattern::deserialize(d)?))
-                        },
-                                |d: &mut dyn ::aws_smithy_schema::serde::ShapeDeserializer| -> ::std::result::Result<::std::boxed::Box<dyn ::std::error::Error + ::std::marker::Send + ::std::marker::Sync>, ::aws_smithy_schema::serde::SerdeError> {
-                                    ::std::result::Result::Ok(::std::boxed::Box::new(crate::types::error::EmptyPattern::deserialize(d)?))
-                                },
-                            ).with_serializable::<crate::types::error::EmptyPattern>(),
-                )
-.insert(
                     crate::types::error::ResultTooLarge::SCHEMA.shape_id().clone(),
                     ::aws_smithy_schema::registry::RegistryEntry::new_error(
                                 crate::types::error::ResultTooLarge::SCHEMA,
@@ -132,18 +108,6 @@ pub(crate) static REGISTRY: ::std::sync::LazyLock<::aws_smithy_schema::registry:
                                     ::std::result::Result::Ok(::std::boxed::Box::new(crate::types::error::ResultTooLarge::deserialize(d)?))
                                 },
                             ).with_serializable::<crate::types::error::ResultTooLarge>(),
-                )
-.insert(
-                    crate::types::error::TooManySteps::SCHEMA.shape_id().clone(),
-                    ::aws_smithy_schema::registry::RegistryEntry::new_error(
-                                crate::types::error::TooManySteps::SCHEMA,
-                                |d: &mut dyn ::aws_smithy_schema::serde::ShapeDeserializer| -> ::std::result::Result<::aws_smithy_types::type_erasure::TypeErasedBox, ::aws_smithy_schema::serde::SerdeError> {
-                            ::std::result::Result::Ok(::aws_smithy_types::type_erasure::TypeErasedBox::new(crate::types::error::TooManySteps::deserialize(d)?))
-                        },
-                                |d: &mut dyn ::aws_smithy_schema::serde::ShapeDeserializer| -> ::std::result::Result<::std::boxed::Box<dyn ::std::error::Error + ::std::marker::Send + ::std::marker::Sync>, ::aws_smithy_schema::serde::SerdeError> {
-                                    ::std::result::Result::Ok(::std::boxed::Box::new(crate::types::error::TooManySteps::deserialize(d)?))
-                                },
-                            ).with_serializable::<crate::types::error::TooManySteps>(),
                 )
                         .build()
 });

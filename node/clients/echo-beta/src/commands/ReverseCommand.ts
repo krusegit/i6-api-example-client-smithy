@@ -62,12 +62,13 @@ export interface ReverseCommandOutput extends ReverseOutput, __MetadataBearer {}
  * @see {@link EchoBetaClientResolvedConfig | config} for EchoBetaClient's `config` shape.
  *
  * @throws {@link ValidationError} (client fault)
- *  The request body is valid JSON but violates the operation's types or
- * constraints: a wrong type, a missing or unknown field, an unknown enum
- * value or union variant, or a violated field rule.
+ *  The request is invalid.
  *
- * @throws {@link BadRequest} (client fault)
- *  The request is malformed: the body is not valid JSON, or the target is invalid.
+ * The body is not JSON or does not decode as the operation's request
+ * type (a wrong type, a missing or unknown field, an unknown enum value
+ * or union variant, a violated field rule), the API rejects a value, or
+ * the request as a whole is refused (a malformed target or HTTP/1.1
+ * request, cleartext where TLS is required).
  *
  * @throws {@link NotFound} (client fault)
  *  The addressed API, route or operation does not exist.

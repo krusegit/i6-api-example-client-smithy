@@ -1,6 +1,6 @@
 # Python example: i6 API via smithy-python
 
-[`main.py`](main.py) (175 lines) is the whole example. It calls `echo-alpha` and
+[`main.py`](main.py) (231 lines) is the whole example. It calls `echo-alpha` and
 `echo-beta` through the i6 proxy using clients that
 [smithy-python](https://github.com/smithy-lang/smithy-python) generated from the
 platform's Smithy model (`clients/echo-alpha`, `clients/echo-beta`). Every input,
@@ -11,9 +11,9 @@ default transport, so there is no HTTP code in the example. Its core:
 from i6_echo_alpha.client import EchoAlpha
 from i6_echo_alpha.models import EchoInput, EchoStyle, ForbiddenWord, QuotaExceeded
 from i6_echo_beta.client import EchoBeta
-from i6_echo_beta.models import (Case, CaseStyle, Replace, ReverseStruct, TooManySteps,
+from i6_echo_beta.models import (Case, CaseStyle, Replace, ResultTooLarge, ReverseStruct,
     TransformInput, TransformUnionCase, TransformUnionReplace, TransformUnionReverse,
-    TransformUnionTruncate, Truncate)
+    TransformUnionTruncate, Truncate, ValidationError)
 from smithy_core.interceptors import Interceptor, RequestContext
 
 
@@ -52,11 +52,26 @@ with alpha, beta:
         alpha.echo(EchoInput(message="trigger:quota"))
     except QuotaExceeded as err:                 # @retryable: raised after 3 attempts
         print(err.retry_after_ms, counter.attempts)
+    try:
+        seventeen = [TransformUnionReverse(ReverseStruct())] * 17
+        beta.transform(TransformInput(text="abc", steps=seventeen))
+    except ValidationError as err:               # i6_echo_beta's own ValidationError
+        print(err.field, err.reason)             # steps  must have at most 16 items
+    try:
+        beta.transform(TransformInput(text="x" * 10, steps=[
+            TransformUnionReplace(Replace(from_="x", to="y" * 64)),
+            TransformUnionReplace(Replace(from_="y", to="z" * 64)),
+        ]))
+    except ResultTooLarge as err:
+        print(err.step_index, err.max_chars)     # 1 10000
 ```
 
-The full file also checks `ValidationError` (`repeat=0`), `TooManySteps`
-(17 steps) and `EmptyPattern`, prints `PASS`/`FAIL` per check, and turns a
-failed call into a one-line error.
+The full file also checks `ValidationError` for `repeat=0` and for an empty
+`replace.from`, and an error the operation doesn't model: with a base URL ending
+in `//`, `info` is sent as `GET //echo-alpha/info`, the proxy answers 400
+`ValidationError`, and `Info` declares no 400, so the client raises a plain
+`smithy_core.exceptions.CallError` (see [Findings](#findings)). It prints
+`PASS`/`FAIL` per check and turns a failed call into a one-line error.
 
 ## Use it in your own project
 
@@ -101,18 +116,19 @@ uv run main.py http://127.0.0.1:8443            # cleartext HTTP/1.1
 
 Exit codes:
 
-* `0`: all 10 checks passed.
+* `0`: all 12 checks passed.
 * `1`: a check failed, an expected error didn't happen, or a call failed
   (platform down, TLS failure, unexpected response).
 * `2`: bad arguments.
 
-Live output (`https://localhost:8443` and `http://127.0.0.1:8443` print the same):
+Live output (`https://localhost:8443` and `http://127.0.0.1:8443` print the same,
+except for the retry timing, which is random):
 
 ```text
 PASS  echo: 'hello i6' x1 style=plain
 PASS  echo shout: 'HELLO I6 HELLO I6 ' x2 style=shout
 PASS  ForbiddenWord: word=secret
-PASS  QuotaExceeded: retry_after_ms=1000 attempts=3
+PASS  QuotaExceeded: retry_after_ms=1000 attempts=3 in 97 ms (gaps [10, 81] ms)
 PASS  ValidationError: field=repeat reason=must be at least 1, got 0
 PASS  transform: 'DLR0W 6I'
       step 0 reverse  -> 'dlrow 6i ,olleH'
@@ -121,9 +137,12 @@ PASS  transform: 'DLR0W 6I'
       step 3 truncate -> 'DLR0W 6I'
 PASS  applied: 4 steps, each with kind, step and output
 PASS  stats: {'chars_in': 15, 'chars_out': 8, 'steps': 4}
-PASS  TooManySteps: max=16
-PASS  EmptyPattern: step_index=1
-All 10 checks passed.
+PASS  ValidationError: field=steps reason=must have at most 16 items
+PASS  ValidationError: field=steps[1].replace.from reason=must be at least 1 characters long
+PASS  ResultTooLarge: step_index=1 max_chars=10000
+PASS  unknown error: CallError status=400 code=ValidationError fault=client attempts=1
+      message: Unknown error for operation i6.echo_alpha#Info - status: 400 - id: i6.echo_alpha#ValidationError - reason: 400
+All 12 checks passed.
 ```
 
 Platform down (`https://localhost:38499`, exit 1, about 0.4 s):
@@ -182,25 +201,32 @@ surfaces as `ClientTimeoutError`, which is retry-safe, so it is tried 3 times
 ## Findings
 
 * **Typed errors:** one class per error shape, generated per package: alpha has
-  `ForbiddenWord`, `OutputTooLarge`, `QuotaExceeded`; beta has `TooManySteps`,
-  `EmptyPattern`, `ResultTooLarge`. The `i6` platform errors (`ValidationError`
-  and so on) are generated into each package, so
-  `i6_echo_alpha.models.ValidationError` and
-  `i6_echo_beta.models.ValidationError` are different classes. Dispatch reads
-  `x-amzn-errortype`, so the 400 (`ValidationError`/`BadRequest`/`TooManySteps`)
-  and 422 (`ForbiddenWord`/`OutputTooLarge`, `EmptyPattern`/`ResultTooLarge`)
-  collisions don't matter: `TooManySteps` and `OutputTooLarge` arrive as
-  themselves.
+  `ForbiddenWord` and `QuotaExceeded`; beta has `ResultTooLarge`. The `i6`
+  platform errors (`ValidationError` and so on) are generated into each
+  package, so `i6_echo_alpha.models.ValidationError` and
+  `i6_echo_beta.models.ValidationError` are different classes. Each operation
+  has one error per status, and dispatch reads `x-amzn-errortype` anyway.
+* **Unknown errors:** an error the operation doesn't declare is raised as
+  `smithy_core.exceptions.CallError` itself (not a `ModeledError`, so
+  `except ServiceError` misses it; `except CallError` catches both). Its
+  `response_metadata` carries `http_status_code=400` and
+  `error_code='ValidationError'`, `fault` is `'client'`, `is_retry_safe` is
+  `None` (one attempt), and the `message` is the client's own (`Unknown error
+  for operation i6.echo_alpha#Info - status: 400 - id:
+  i6.echo_alpha#ValidationError - reason: 400`): the body's `field`/`reason`
+  aren't parsed. Triggered by a base URL ending in `//`; a single trailing `/`
+  is dropped when the path is joined, so `<base>/` requests
+  `/echo-alpha/info` and succeeds.
 * **@retryable:** honoured. The generated `QuotaExceeded` has
   `is_retry_safe=True`, and the default standard strategy makes 3 attempts.
   Because it isn't `throttling: true`, the backoff is the non-throttling one:
-  full jitter on a 50 ms base (observed gaps of 32 ms and 82 ms in the proxy
-  log). The body's `retry_after_ms` isn't read, and neither is the
-  `Retry-After: 1` header the platform sends with it: the only server hint
-  the strategy uses is an `x-amz-retry-after` header (milliseconds, parsed in
-  `smithy_aws_core.utils.parse_retry_after`), which i6 doesn't send.
-  Re-measured with the header: 3 attempts within 70–120 ms, and the caught
-  error's `retry_after` is `None`.
+  full jitter on a 50 ms base (over eleven runs, timed by the interceptor:
+  gaps of 5–94 ms between attempts, all 3 attempts within 40–150 ms). The
+  body's `retry_after_ms` isn't read, and neither is the `Retry-After: 1`
+  header the platform sends with it: the only server hint the strategy uses
+  is an `x-amz-retry-after` header (milliseconds, parsed in
+  `smithy_aws_core.utils.parse_retry_after`), which i6 doesn't send. The
+  caught error's `retry_after` is `None`.
 * **Enums:** members are typed `str` in the models, and `EchoStyle`, `CaseStyle`
   and `StepKind` are `StrEnum`s with smithy-core's `UnknownEnumMixin`. An
   unknown value received from the server becomes a synthetic member
@@ -218,8 +244,9 @@ surfaces as `ClientTimeoutError`, which is retry-safe, so it is tried 3 times
   model's defaults.
 * **Constraints:** required members are checked before sending (a missing
   `message` raises `TypeError: Invalid Echo input: missing required member
-  'message'`); `@range` and `@length` are not, so `repeat=0` and a 10001-character
-  message reach the server and come back as `ValidationError`.
+  'message'`); `@range` and `@length` are not, so `repeat=0`, a
+  10001-character message, 17 steps and an empty `replace.from`
+  (`@length(min: 1)`) reach the server and come back as `ValidationError`.
 * **Generator quirks:** it isn't published and needs exactly Java 17; its output
   depends on the `ruff`/`pandoc` it finds; each package gets a `tests/`
   directory that needs `smithy_test`. See the tools README.

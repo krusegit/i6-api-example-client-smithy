@@ -17,10 +17,10 @@ import {
   CaseStyle,
   EchoBeta,
   EchoBetaServiceException,
-  EmptyPattern,
+  ResultTooLarge,
   StepKind,
-  TooManySteps,
   type TransformUnion,
+  ValidationError as BetaValidationError,
 } from "@i6-example/echo-beta-client";
 
 const args = process.argv.slice(2);
@@ -103,7 +103,29 @@ async function echoExamples(): Promise<void> {
   const invalid = await expectError(ValidationError, () => alpha.echo({ message: "hi", repeat: 0 }));
   if (invalid) {
     console.log(`ValidationError: field=${invalid.field} reason=${invalid.reason}`);
-    check("ValidationError", [invalid.field, invalid.reason], ["repeat", "must be at least 1, got 0"]);
+    check("ValidationError repeat", [invalid.field, invalid.reason], ["repeat", "must be at least 1, got 0"]);
+  }
+}
+
+// An error the operation does not declare. The client appends the operation
+// path to the base URL's path as a string (only a bare "/" is dropped), so a
+// base path ending in "/" sends an empty segment: `<base>//` requests
+// `///echo-alpha/info`. The platform answers 400 ValidationError, which Info
+// does not model. The client picks the error class by the error's name among
+// all errors of the service, not the operation's list, so it is still the
+// typed ValidationError. A name the service does not model at all would
+// arrive as the base EchoAlphaServiceException with `name` set to it.
+async function undeclaredErrorExample(): Promise<void> {
+  const slashed = new URL(baseUrl);
+  slashed.pathname = slashed.pathname.replace(/\/*$/, "//");
+  const client = new EchoAlpha({ endpoint: slashed.href });
+  const err = await expectError(EchoAlphaServiceException, () => client.info({}));
+  if (err) {
+    const status = err.$metadata.httpStatusCode;
+    console.log(`info via ${slashed.href}: ${err.name} ($fault=${err.$fault}, HTTP ${status}): ${err.message}`);
+    check("undeclared error", [err.name, err.$fault, status], ["ValidationError", "client", 400]);
+    const typed = err instanceof ValidationError ? [err.field, err.reason] : "not a ValidationError";
+    check("undeclared error typed", typed, ["", "empty path segment"]);
   }
 }
 
@@ -135,24 +157,38 @@ async function transformExamples(): Promise<void> {
   check("applied steps round-trip", out.applied.map((a) => a.step), steps);
   check("stats", out.stats, { chars_in: 15, chars_out: 8, steps: 4 });
 
+  // @length on `steps` (at most 16) and on `replace.from` (at least 1) is
+  // checked by the server; the client sends what it is given.
   const seventeen: TransformUnion[] = Array.from({ length: 17 }, () => ({ reverse: {} }));
-  const tooMany = await expectError(TooManySteps, () => beta.transform({ text: "abc", steps: seventeen }));
+  const tooMany = await expectError(BetaValidationError, () => beta.transform({ text: "abc", steps: seventeen }));
   if (tooMany) {
-    console.log(`TooManySteps: max=${tooMany.max}`);
-    check("TooManySteps.max", tooMany.max, 16);
+    console.log(`ValidationError: field=${tooMany.field} reason=${tooMany.reason}`);
+    check("ValidationError 17 steps", [tooMany.field, tooMany.reason], ["steps", "must have at most 16 items"]);
   }
 
   const emptyPattern: TransformUnion[] = [{ reverse: {} }, { replace: { from: "", to: "x" } }];
-  const empty = await expectError(EmptyPattern, () => beta.transform({ text: "abc", steps: emptyPattern }));
+  const empty = await expectError(BetaValidationError, () => beta.transform({ text: "abc", steps: emptyPattern }));
   if (empty) {
-    console.log(`EmptyPattern: step_index=${empty.step_index}`);
-    check("EmptyPattern.step_index", empty.step_index, 1);
+    console.log(`ValidationError: field=${empty.field} reason=${empty.reason}`);
+    check("ValidationError empty pattern", [empty.field, empty.reason], ["steps[1].replace.from", "must be at least 1 characters long"]);
+  }
+
+  // Each replacement multiplies the length by 64: 10 -> 640 -> 40960 chars.
+  const growing: TransformUnion[] = [
+    { replace: { from: "x", to: "y".repeat(64) } },
+    { replace: { from: "y", to: "z".repeat(64) } },
+  ];
+  const large = await expectError(ResultTooLarge, () => beta.transform({ text: "x".repeat(10), steps: growing }));
+  if (large) {
+    console.log(`ResultTooLarge: step_index=${large.step_index} max_chars=${large.max_chars}`);
+    check("ResultTooLarge", [large.step_index, large.max_chars], [1, 10_000]);
   }
 }
 
 try {
   await echoExamples();
   await transformExamples();
+  await undeclaredErrorExample();
   console.log(failed ? `${failed} of ${checks} checks FAILED.` : `All ${checks} checks passed.`);
 } catch (err) {
   failed++;
@@ -160,10 +196,10 @@ try {
     // The platform answered, but not as this example expects.
     console.error(`error: unexpected ${err.name} (HTTP ${err.$metadata.httpStatusCode}): ${err.message}`);
   } else {
-    // No answer: platform down, wrong URL, or an untrusted TLS certificate.
+    // No answer: platform down, wrong URL, or an untrusted TLS certificate
+    // (for a private CA, start Node with NODE_EXTRA_CA_CERTS=/path/to/ca.pem).
     const reason = err instanceof Error && "code" in err ? String(err.code) : String(err);
     console.error(`error: cannot reach the i6 platform at ${baseUrl}: ${reason}`);
-    console.error("hint: pass BASE_URL or set I6_BASE_URL; for a private CA set NODE_EXTRA_CA_CERTS=/path/to/ca.pem");
   }
 }
 process.exitCode = failed ? 1 : 0;

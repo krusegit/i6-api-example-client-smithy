@@ -23,7 +23,7 @@ namespace I6Example.EchoAlpha.Models
 #else
         public string Message { get; set; }
 #endif
-        /// <summary>How many times to repeat the message. The output must not exceed 100000characters (`OutputTooLarge`).</summary>
+        /// <summary>How many times to repeat the message. The output must not exceed 100000characters (otherwise a `ValidationError` at `repeat`).</summary>
         public int? Repeat { get; set; }
         /// <summary>The style property</summary>
         public global::I6Example.EchoAlpha.Models.EchoStyle? Style { get; set; }

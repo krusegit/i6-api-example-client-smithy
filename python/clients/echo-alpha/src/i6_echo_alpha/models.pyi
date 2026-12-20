@@ -40,23 +40,6 @@ class BadGateway(ServiceError, _SerdeShape):
     """
 
 @dataclass(kw_only=True)
-class BadRequest(ServiceError, _SerdeShape):
-    """
-    The request is malformed: the body is not valid JSON, or the target is
-    invalid.
-    """
-
-    code: str
-    response_metadata: ErrorResponseMetadata = ...
-    """
-    Metadata about the response that produced this error.
-
-    Use this to read the error code or to recover the request identifiers a
-    service's support team needs in order to investigate a call. Members of
-    the metadata are individually optional.
-    """
-
-@dataclass(kw_only=True)
 class GatewayTimeout(ServiceError, _SerdeShape):
     """The API did not answer in time."""
 
@@ -143,14 +126,21 @@ class UnsupportedMediaType(ServiceError, _SerdeShape):
 @dataclass(kw_only=True)
 class ValidationError(ServiceError, _SerdeShape):
     """
-    The request body is valid JSON but violates the operation's types or
-    constraints: a wrong type, a missing or unknown field, an unknown enum
-    value or union variant, or a violated field rule.
+    The request is invalid.
+
+    The body is not JSON or does not decode as the operation's request type
+    (a wrong type, a missing or unknown field, an unknown enum value or
+    union variant, a violated field rule), the API rejects a value, or the
+    request as a whole is refused (a malformed target or HTTP/1.1 request,
+    cleartext where TLS is required).
     """
 
     code: str
     field: str
-    """Path of the offending value (`items[2].name`; empty for the whole body)."""
+    """
+    Path of the offending body value (`items[2].name`); empty for the body
+    as a whole (malformed JSON) or the request itself.
+    """
     reason: str
     """What is wrong with it."""
     response_metadata: ErrorResponseMetadata = ...
@@ -175,7 +165,7 @@ class EchoInput(_SerdeShape):
     repeat: int | None = ...
     """
     How many times to repeat the message. The output must not exceed 100000
-    characters (`OutputTooLarge`).
+    characters (otherwise a `ValidationError` at `repeat`).
     """
     style: str | None = ...
     """How the message is transformed before it is repeated."""
@@ -192,7 +182,7 @@ class EchoInputDict(TypedDict, total=False):
     repeat: int | None
     """
     How many times to repeat the message. The output must not exceed 100000
-    characters (`OutputTooLarge`).
+    characters (otherwise a `ValidationError` at `repeat`).
     """
     style: str | None
     """How the message is transformed before it is repeated."""
@@ -273,27 +263,6 @@ class InfoOutput(_SerdeShape):
     Use this to recover the request identifiers a service's support team
     needs in order to investigate a call. Members of the metadata are
     individually optional.
-    """
-
-@dataclass(kw_only=True)
-class OutputTooLarge(ServiceError, _SerdeShape):
-    """The output would be longer than 100000 characters."""
-
-    code: str
-    max_chars: int
-    """The output limit in characters (100000)."""
-    requested_chars: int
-    """
-    Characters the output would have: styled message characters times
-    `repeat`.
-    """
-    response_metadata: ErrorResponseMetadata = ...
-    """
-    Metadata about the response that produced this error.
-
-    Use this to read the error code or to recover the request identifiers a
-    service's support team needs in order to investigate a call. Members of
-    the metadata are individually optional.
     """
 
 @dataclass(kw_only=True)

@@ -95,18 +95,6 @@ pub(crate) fn validation_error_correct_errors(
     builder
 }
 
-pub(crate) fn bad_request_correct_errors(
-    mut builder: crate::types::error::builders::BadRequestBuilder,
-) -> crate::types::error::builders::BadRequestBuilder {
-    if builder.code.is_none() {
-        builder.code = Some(Default::default())
-    }
-    if builder.message.is_none() {
-        builder.message = Some(Default::default())
-    }
-    builder
-}
-
 pub(crate) fn payload_too_large_correct_errors(
     mut builder: crate::types::error::builders::PayloadTooLargeBuilder,
 ) -> crate::types::error::builders::PayloadTooLargeBuilder {
@@ -148,36 +136,6 @@ pub(crate) fn reverse_output_output_correct_errors(
     }
     if builder.instance.is_none() {
         builder.instance = Some(Default::default())
-    }
-    builder
-}
-
-pub(crate) fn too_many_steps_correct_errors(
-    mut builder: crate::types::error::builders::TooManyStepsBuilder,
-) -> crate::types::error::builders::TooManyStepsBuilder {
-    if builder.code.is_none() {
-        builder.code = Some(Default::default())
-    }
-    if builder.message.is_none() {
-        builder.message = Some(Default::default())
-    }
-    if builder.max.is_none() {
-        builder.max = Some(Default::default())
-    }
-    builder
-}
-
-pub(crate) fn empty_pattern_correct_errors(
-    mut builder: crate::types::error::builders::EmptyPatternBuilder,
-) -> crate::types::error::builders::EmptyPatternBuilder {
-    if builder.code.is_none() {
-        builder.code = Some(Default::default())
-    }
-    if builder.message.is_none() {
-        builder.message = Some(Default::default())
-    }
-    if builder.step_index.is_none() {
-        builder.step_index = Some(Default::default())
     }
     builder
 }

@@ -16,7 +16,7 @@ export interface EchoInput {
 
   /**
    * How many times to repeat the message. The output must not exceed 100000
-   * characters (`OutputTooLarge`).
+   * characters (otherwise a `ValidationError` at `repeat`).
    * @public
    */
   repeat?: number | undefined;

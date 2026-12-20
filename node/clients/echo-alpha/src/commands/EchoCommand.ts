@@ -30,7 +30,7 @@ export interface EchoCommandOutput extends EchoOutput, __MetadataBearer {}
  * Errors, checked in this order:
  * - `QuotaExceeded` (429, retryable): `message` is exactly `trigger:quota`; `retry_after_ms` is 1000, also sent as the header `Retry-After: 1` (seconds).
  * - `ForbiddenWord` (422): a word of `message` (split on non-alphanumeric characters, compared case-insensitively) is `forbidden`, `secret` or `classified`; `word` is that entry.
- * - `OutputTooLarge` (422): the output would be longer than 100000 characters (`requested_chars` = characters of the styled message times `repeat`).
+ * - `ValidationError` (400) with `field` `repeat`: the output (characters of the styled message times `repeat`) would be longer than 100000 characters; `reason` states both numbers.
  * @example
  * Use a bare-bones client and the command you need to make an API call.
  * ```javascript
@@ -63,12 +63,13 @@ export interface EchoCommandOutput extends EchoOutput, __MetadataBearer {}
  * @see {@link EchoAlphaClientResolvedConfig | config} for EchoAlphaClient's `config` shape.
  *
  * @throws {@link ValidationError} (client fault)
- *  The request body is valid JSON but violates the operation's types or
- * constraints: a wrong type, a missing or unknown field, an unknown enum
- * value or union variant, or a violated field rule.
+ *  The request is invalid.
  *
- * @throws {@link BadRequest} (client fault)
- *  The request is malformed: the body is not valid JSON, or the target is invalid.
+ * The body is not JSON or does not decode as the operation's request
+ * type (a wrong type, a missing or unknown field, an unknown enum value
+ * or union variant, a violated field rule), the API rejects a value, or
+ * the request as a whole is refused (a malformed target or HTTP/1.1
+ * request, cleartext where TLS is required).
  *
  * @throws {@link NotFound} (client fault)
  *  The addressed API, route or operation does not exist.
@@ -95,9 +96,6 @@ export interface EchoCommandOutput extends EchoOutput, __MetadataBearer {}
  *  The message contains a forbidden word (`forbidden`, `secret` or
  * `classified`, compared case-insensitively on words split at
  * non-alphanumeric characters).
- *
- * @throws {@link OutputTooLarge} (client fault)
- *  The output would be longer than 100000 characters.
  *
  * @throws {@link QuotaExceeded} (client fault)
  *  The echo quota is exhausted: sent when the message is exactly

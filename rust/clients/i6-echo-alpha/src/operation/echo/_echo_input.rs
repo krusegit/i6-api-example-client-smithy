@@ -6,7 +6,7 @@
 pub struct EchoInput {
     /// Text to echo, at most 10000 characters. Exactly `trigger:quota` fails with `QuotaExceeded`; the words `forbidden`, `secret` and `classified` (any case) fail with `ForbiddenWord`.
     pub message: ::std::option::Option<::std::string::String>,
-    /// How many times to repeat the message. The output must not exceed 100000 characters (`OutputTooLarge`).
+    /// How many times to repeat the message. The output must not exceed 100000 characters (otherwise a `ValidationError` at `repeat`).
     pub repeat: ::std::option::Option<i32>,
     /// How the message is transformed before it is repeated.
     pub style: ::std::option::Option<crate::types::EchoStyle>,
@@ -16,7 +16,7 @@ impl EchoInput {
     pub fn message(&self) -> ::std::option::Option<&str> {
         self.message.as_deref()
     }
-    /// How many times to repeat the message. The output must not exceed 100000 characters (`OutputTooLarge`).
+    /// How many times to repeat the message. The output must not exceed 100000 characters (otherwise a `ValidationError` at `repeat`).
     pub fn repeat(&self) -> ::std::option::Option<i32> {
         self.repeat
     }
@@ -56,17 +56,17 @@ impl EchoInputBuilder {
     pub fn get_message(&self) -> &::std::option::Option<::std::string::String> {
         &self.message
     }
-    /// How many times to repeat the message. The output must not exceed 100000 characters (`OutputTooLarge`).
+    /// How many times to repeat the message. The output must not exceed 100000 characters (otherwise a `ValidationError` at `repeat`).
     pub fn repeat(mut self, input: i32) -> Self {
         self.repeat = ::std::option::Option::Some(input);
         self
     }
-    /// How many times to repeat the message. The output must not exceed 100000 characters (`OutputTooLarge`).
+    /// How many times to repeat the message. The output must not exceed 100000 characters (otherwise a `ValidationError` at `repeat`).
     pub fn set_repeat(mut self, input: ::std::option::Option<i32>) -> Self {
         self.repeat = input;
         self
     }
-    /// How many times to repeat the message. The output must not exceed 100000 characters (`OutputTooLarge`).
+    /// How many times to repeat the message. The output must not exceed 100000 characters (otherwise a `ValidationError` at `repeat`).
     pub fn get_repeat(&self) -> &::std::option::Option<i32> {
         &self.repeat
     }

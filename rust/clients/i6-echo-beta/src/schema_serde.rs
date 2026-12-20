@@ -3,11 +3,7 @@ pub(crate) mod shape_applied_step;
 
 pub(crate) mod shape_bad_gateway;
 
-pub(crate) mod shape_bad_request;
-
 pub(crate) mod shape_case;
-
-pub(crate) mod shape_empty_pattern;
 
 pub(crate) mod shape_gateway_timeout;
 
@@ -32,8 +28,6 @@ pub(crate) mod shape_reverse_output_output;
 pub(crate) mod shape_reverse_struct;
 
 pub(crate) mod shape_service_unavailable;
-
-pub(crate) mod shape_too_many_steps;
 
 pub(crate) mod shape_transform_input_input;
 

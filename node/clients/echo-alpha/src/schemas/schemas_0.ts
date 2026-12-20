@@ -1,5 +1,4 @@
 const _BG = "BadGateway";
-const _BR = "BadRequest";
 const _E = "Echo";
 const _EI = "EchoInput";
 const _EO = "EchoOutput";
@@ -10,7 +9,6 @@ const _IE = "InternalError";
 const _II = "InfoInput";
 const _IO = "InfoOutput";
 const _NF = "NotFound";
-const _OTL = "OutputTooLarge";
 const _PTL = "PayloadTooLarge";
 const _QE = "QuotaExceeded";
 const _SU = "ServiceUnavailable";
@@ -24,11 +22,9 @@ const _h = "http";
 const _hE = "httpError";
 const _i = "instance";
 const _m = "message";
-const _mc = "max_chars";
 const _n = "name";
 const _r = "reason";
 const _ram = "retry_after_ms";
-const _rc = "requested_chars";
 const _re = "repeat";
 const _rep = "repeated";
 const _s = "server";
@@ -48,12 +44,10 @@ import type { StaticErrorSchema, StaticOperationSchema, StaticStructureSchema } 
 import { EchoAlphaServiceException } from "../models/EchoAlphaServiceException";
 import {
   BadGateway,
-  BadRequest,
   ForbiddenWord,
   GatewayTimeout,
   InternalError,
   NotFound,
-  OutputTooLarge,
   PayloadTooLarge,
   QuotaExceeded,
   ServiceUnavailable,
@@ -73,12 +67,6 @@ export var BadGateway$: StaticErrorSchema = [-3, n0, _BG,
   [0, 0], 2
 ];
 n0_registry.registerError(BadGateway$, BadGateway);
-export var BadRequest$: StaticErrorSchema = [-3, n0, _BR,
-  { [_e]: _cl, [_hE]: 400 },
-  [_c, _m],
-  [0, 0], 2
-];
-n0_registry.registerError(BadRequest$, BadRequest);
 export var GatewayTimeout$: StaticErrorSchema = [-3, n0, _GT,
   { [_e]: _s, [_hE]: 504 },
   [_c, _m],
@@ -127,12 +115,6 @@ export var ForbiddenWord$: StaticErrorSchema = [-3, n1, _FW,
   [0, 0, 0], 3
 ];
 n1_registry.registerError(ForbiddenWord$, ForbiddenWord);
-export var OutputTooLarge$: StaticErrorSchema = [-3, n1, _OTL,
-  { [_e]: _cl, [_hE]: 422 },
-  [_c, _m, _mc, _rc],
-  [0, 0, 1, 1], 4
-];
-n1_registry.registerError(OutputTooLarge$, OutputTooLarge);
 export var QuotaExceeded$: StaticErrorSchema = [-3, n1, _QE,
   { [_e]: _cl, [_hE]: 429 },
   [_c, _m, _ram],

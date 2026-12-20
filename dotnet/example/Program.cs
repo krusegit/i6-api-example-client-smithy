@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Microsoft.Kiota.Abstractions;
 using Microsoft.Kiota.Abstractions.Authentication;
 using Microsoft.Kiota.Abstractions.Serialization;
@@ -15,7 +16,8 @@ var baseUrl = args is [var arg, ..] ? arg
     : "https://localhost:8443";
 
 // Kiota's default HttpClient and middleware (retry, redirect, ...): HTTP/2 via ALPN on https://.
-using var adapter = new DefaultRequestAdapter(new AnonymousAuthenticationProvider()) { BaseUrl = baseUrl.TrimEnd('/') };
+// The adapter drops a trailing '/' from BaseUrl itself.
+using var adapter = new DefaultRequestAdapter(new AnonymousAuthenticationProvider()) { BaseUrl = baseUrl };
 var alpha = new EchoAlphaClient(adapter).EchoAlpha;
 var beta = new EchoBetaClient(adapter).EchoBeta;
 
@@ -118,15 +120,14 @@ static string Variant(Beta.TransformUnion? step) => step switch
     _ => "nothing",
 };
 
-// 3. typed errors. Kiota picks the exception type by HTTP status only, and smithy-openapi keeps
-// one error shape per status, so for the 400/422 collisions the type can be a neighbour's.
-// The real error name is always in the x-amzn-errortype header.
+// 3. typed errors. Kiota picks the exception type by HTTP status, and every modeled status of an
+// operation now has exactly one error shape, so each error arrives as its own generated class
+// with typed members. Code is the body's `code` member, i.e. the error's name.
 async Task Errors()
 {
-    // 422 on echo is OutputTooLarge in the client; ForbiddenWord's `word` lands in AdditionalData.
-    await Expect<Alpha.OutputTooLargeResponseContent>("forbidden word", "ForbiddenWord",
+    await Expect<Alpha.ForbiddenWordResponseContent>("forbidden word",
         () => alpha.Echo.PostAsync(new() { Message = "top Secret plan" }),
-        e => (Extra(e, "word") == "secret", $"word={Extra(e, "word")}, {e.MessageEscaped}"));
+        e => (e is { Code: "ForbiddenWord", Word: "secret" }, $"word={e.Word}, {e.MessageEscaped}"));
 
     // QuotaExceeded (429) is @retryable. Kiota's RetryHandler retries 429/503/504 by status (it
     // does not see @retryable) and waits as long as the platform's Retry-After header says (1 s),
@@ -140,29 +141,52 @@ async Task Errors()
         MaxRetry = maxRetries,
         ShouldRetry = (_, retries, _) => { attempts = retries + 1; return retries < maxRetries; },
     };
-    await Expect<Alpha.QuotaExceededResponseContent>("quota", "QuotaExceeded",
+    var clock = Stopwatch.StartNew();
+    await Expect<Alpha.QuotaExceededResponseContent>("quota",
         () => alpha.Echo.PostAsync(new() { Message = "trigger:quota" }, c => c.Options.Add(retry)),
-        e => (e.RetryAfterMs == 1000 && attempts == maxRetries + 1, $"retry_after_ms={e.RetryAfterMs}, {attempts} attempts"));
+        e => (e is { Code: "QuotaExceeded", RetryAfterMs: 1000 } && attempts == maxRetries + 1,
+            $"retry_after_ms={e.RetryAfterMs}, {attempts} attempts in {clock.Elapsed.TotalSeconds:0.0} s"));
 
-    // 400 on echo is BadRequest in the client; ValidationError's field and reason are AdditionalData.
-    // Kiota does not check @range (repeat 1..100) client-side, so repeat 0 reaches the server.
-    await Expect<Alpha.BadRequestResponseContent>("repeat 0", "ValidationError",
+    // Kiota does not check @range (repeat 1..100) or @length client-side, so these reach the server.
+    await Expect<Alpha.ValidationErrorResponseContent>("repeat 0",
         () => alpha.Echo.PostAsync(new() { Message = "hello i6", Repeat = 0 }),
-        e => (Extra(e, "field") == "repeat", $"field={Extra(e, "field")}, reason={Extra(e, "reason")}"));
+        e => (e is { Code: "ValidationError", Field: "repeat" }, $"field={e.Field}, reason={e.Reason}"));
 
-    // 400 on transform is TooManySteps in the client, which here is the right type.
-    await Expect<Beta.TooManyStepsResponseContent>("17 steps", "TooManySteps",
+    await Expect<Beta.ValidationErrorResponseContent>("17 steps",
         () => beta.Transform.PostAsync(new() { Text = "x", Steps = [.. Enumerable.Range(0, 17).Select(_ => new Beta.TransformUnion { Reverse = new() })] }),
-        e => (e.Max == 16, $"max={e.Max}"));
+        e => (e is { Code: "ValidationError", Field: "steps" }, $"field={e.Field}, reason={e.Reason}"));
 
-    // 422 on transform is ResultTooLarge in the client; EmptyPattern shares its step_index member.
-    await Expect<Beta.ResultTooLargeResponseContent>("empty pattern", "EmptyPattern",
-        () => beta.Transform.PostAsync(new() { Text = "x", Steps = [new() { Replace = new() { From = "", To = "y" } }] }),
-        e => (e.StepIndex == 0, $"step_index={e.StepIndex}"));
+    await Expect<Beta.ValidationErrorResponseContent>("empty pattern",
+        () => beta.Transform.PostAsync(new() { Text = "x", Steps = [new() { Reverse = new() }, new() { Replace = new() { From = "", To = "y" } }] }),
+        e => (e is { Code: "ValidationError", Field: "steps[1].replace.from" }, $"field={e.Field}, reason={e.Reason}"));
+
+    // Each replace multiplies the length by 64: step 1 would produce 40960 characters.
+    await Expect<Beta.ResultTooLargeResponseContent>("result too large",
+        () => beta.Transform.PostAsync(new()
+        {
+            Text = "xxxxxxxxxx",
+            Steps = [new() { Replace = new() { From = "x", To = new('y', 64) } }, new() { Replace = new() { From = "y", To = new('z', 64) } }],
+        }),
+        e => (e is { Code: "ResultTooLarge", StepIndex: 1, MaxChars: 10000 }, $"step_index={e.StepIndex}, max_chars={e.MaxChars}"));
+
+    // An error the operation does not declare has no generated class: Kiota throws a plain
+    // ApiException with the status and headers (the body is not kept). Info declares no 400, and
+    // the platform answers an empty path segment with a 400 ValidationError. The adapter trims a
+    // trailing '/' from BaseUrl, so the generated builder's WithUrl is used to send that path.
+    try
+    {
+        await alpha.Info.WithUrl($"{adapter.BaseUrl}/echo-alpha//info").GetAsync();
+        Check("unknown error", false, "the request succeeded");
+    }
+    catch (ApiException e) when (e.GetType() == typeof(ApiException))
+    {
+        Check("unknown error -> ApiException", e.ResponseStatusCode == 400 && ErrorType(e) == "ValidationError",
+            $"HTTP {e.ResponseStatusCode}, x-amzn-errortype {ErrorType(e)}: {e.Message}");
+    }
 }
 
-// Calls `call`, expecting the generated exception T with x-amzn-errortype `errorType`.
-async Task Expect<T>(string what, string errorType, Func<Task> call, Func<T, (bool Ok, string Detail)> inspect)
+// Calls `call`, expecting the generated exception T.
+async Task Expect<T>(string what, Func<Task> call, Func<T, (bool Ok, string Detail)> inspect)
     where T : ApiException
 {
     try
@@ -173,14 +197,10 @@ async Task Expect<T>(string what, string errorType, Func<Task> call, Func<T, (bo
     catch (T e)
     {
         var (ok, detail) = inspect(e);
-        Check($"{what} -> {typeof(T).Name}", ok && ErrorType(e) == errorType,
-            $"HTTP {e.ResponseStatusCode}, x-amzn-errortype {ErrorType(e)}: {detail}");
+        Check($"{what} -> {typeof(T).Name}", ok, $"HTTP {e.ResponseStatusCode}: {detail}");
     }
 }
 
+// The error name the platform sends in a header; only needed when there is no generated class.
 static string? ErrorType(ApiException e) =>
     e.ResponseHeaders.TryGetValue("x-amzn-errortype", out var values) ? values.FirstOrDefault() : null;
-
-// A member the generated type does not declare (it belongs to the colliding error shape).
-static string? Extra(IAdditionalDataHolder e, string member) =>
-    e.AdditionalData.TryGetValue(member, out var value) ? value.ToString() : null;

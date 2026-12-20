@@ -11,14 +11,8 @@ pub use crate::types::error::_gateway_timeout::GatewayTimeoutBuilder;
 
 pub use crate::types::error::_validation_error::ValidationErrorBuilder;
 
-pub use crate::types::error::_bad_request::BadRequestBuilder;
-
 pub use crate::types::error::_payload_too_large::PayloadTooLargeBuilder;
 
 pub use crate::types::error::_unsupported_media_type::UnsupportedMediaTypeBuilder;
-
-pub use crate::types::error::_too_many_steps::TooManyStepsBuilder;
-
-pub use crate::types::error::_empty_pattern::EmptyPatternBuilder;
 
 pub use crate::types::error::_result_too_large::ResultTooLargeBuilder;

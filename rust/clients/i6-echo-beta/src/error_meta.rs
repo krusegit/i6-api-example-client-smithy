@@ -5,10 +5,6 @@
 pub enum Error {
     /// The proxy could not reach the API or got an invalid response from it.
     BadGateway(crate::types::error::BadGateway),
-    /// The request is malformed: the body is not valid JSON, or the target is invalid.
-    BadRequest(crate::types::error::BadRequest),
-    /// A `replace` step has an empty `from` pattern.
-    EmptyPattern(crate::types::error::EmptyPattern),
     /// The API did not answer in time.
     GatewayTimeout(crate::types::error::GatewayTimeout),
     /// Unexpected failure in the API.
@@ -21,11 +17,9 @@ pub enum Error {
     ResultTooLarge(crate::types::error::ResultTooLarge),
     /// No healthy instance of the API, or the proxy is overloaded; retry later.
     ServiceUnavailable(crate::types::error::ServiceUnavailable),
-    /// The pipeline has more than 16 steps.
-    TooManySteps(crate::types::error::TooManySteps),
     /// The request body is not `application/json`.
     UnsupportedMediaType(crate::types::error::UnsupportedMediaType),
-    /// The request body is valid JSON but violates the operation's types or constraints: a wrong type, a missing or unknown field, an unknown enum value or union variant, or a violated field rule.
+    /// The request is invalid. The body is not JSON or does not decode as the operation's request type (a wrong type, a missing or unknown field, an unknown enum value or union variant, a violated field rule), the API rejects a value, or the request as a whole is refused (a malformed target or HTTP/1.1 request, cleartext where TLS is required).
     ValidationError(crate::types::error::ValidationError),
     /// An unexpected error occurred (e.g., invalid JSON returned by the service or an unknown error code).
     #[deprecated(note = "Matching `Unhandled` directly is not forwards compatible. Instead, match using a \
@@ -40,15 +34,12 @@ impl ::std::fmt::Display for Error {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Error::BadGateway(inner) => inner.fmt(f),
-            Error::BadRequest(inner) => inner.fmt(f),
-            Error::EmptyPattern(inner) => inner.fmt(f),
             Error::GatewayTimeout(inner) => inner.fmt(f),
             Error::InternalError(inner) => inner.fmt(f),
             Error::NotFound(inner) => inner.fmt(f),
             Error::PayloadTooLarge(inner) => inner.fmt(f),
             Error::ResultTooLarge(inner) => inner.fmt(f),
             Error::ServiceUnavailable(inner) => inner.fmt(f),
-            Error::TooManySteps(inner) => inner.fmt(f),
             Error::UnsupportedMediaType(inner) => inner.fmt(f),
             Error::ValidationError(inner) => inner.fmt(f),
             Error::Unhandled(_) => {
@@ -73,15 +64,12 @@ impl ::aws_smithy_types::error::metadata::ProvideErrorMetadata for Error {
     fn meta(&self) -> &::aws_smithy_types::error::metadata::ErrorMetadata {
         match self {
             Self::BadGateway(inner) => inner.meta(),
-            Self::BadRequest(inner) => inner.meta(),
-            Self::EmptyPattern(inner) => inner.meta(),
             Self::GatewayTimeout(inner) => inner.meta(),
             Self::InternalError(inner) => inner.meta(),
             Self::NotFound(inner) => inner.meta(),
             Self::PayloadTooLarge(inner) => inner.meta(),
             Self::ResultTooLarge(inner) => inner.meta(),
             Self::ServiceUnavailable(inner) => inner.meta(),
-            Self::TooManySteps(inner) => inner.meta(),
             Self::UnsupportedMediaType(inner) => inner.meta(),
             Self::ValidationError(inner) => inner.meta(),
             Self::Unhandled(inner) => &inner.meta,
@@ -132,7 +120,6 @@ impl From<crate::operation::reverse::ReverseError> for Error {
     fn from(err: crate::operation::reverse::ReverseError) -> Self {
         match err {
             crate::operation::reverse::ReverseError::ValidationError(inner) => Error::ValidationError(inner),
-            crate::operation::reverse::ReverseError::BadRequest(inner) => Error::BadRequest(inner),
             crate::operation::reverse::ReverseError::NotFound(inner) => Error::NotFound(inner),
             crate::operation::reverse::ReverseError::PayloadTooLarge(inner) => Error::PayloadTooLarge(inner),
             crate::operation::reverse::ReverseError::UnsupportedMediaType(inner) => Error::UnsupportedMediaType(inner),
@@ -162,7 +149,6 @@ impl From<crate::operation::transform::TransformError> for Error {
     fn from(err: crate::operation::transform::TransformError) -> Self {
         match err {
             crate::operation::transform::TransformError::ValidationError(inner) => Error::ValidationError(inner),
-            crate::operation::transform::TransformError::BadRequest(inner) => Error::BadRequest(inner),
             crate::operation::transform::TransformError::NotFound(inner) => Error::NotFound(inner),
             crate::operation::transform::TransformError::PayloadTooLarge(inner) => Error::PayloadTooLarge(inner),
             crate::operation::transform::TransformError::UnsupportedMediaType(inner) => Error::UnsupportedMediaType(inner),
@@ -170,8 +156,6 @@ impl From<crate::operation::transform::TransformError> for Error {
             crate::operation::transform::TransformError::BadGateway(inner) => Error::BadGateway(inner),
             crate::operation::transform::TransformError::ServiceUnavailable(inner) => Error::ServiceUnavailable(inner),
             crate::operation::transform::TransformError::GatewayTimeout(inner) => Error::GatewayTimeout(inner),
-            crate::operation::transform::TransformError::TooManySteps(inner) => Error::TooManySteps(inner),
-            crate::operation::transform::TransformError::EmptyPattern(inner) => Error::EmptyPattern(inner),
             crate::operation::transform::TransformError::ResultTooLarge(inner) => Error::ResultTooLarge(inner),
             crate::operation::transform::TransformError::Unhandled(inner) => Error::Unhandled(inner),
         }
@@ -181,15 +165,12 @@ impl ::std::error::Error for Error {
     fn source(&self) -> std::option::Option<&(dyn ::std::error::Error + 'static)> {
         match self {
             Error::BadGateway(inner) => inner.source(),
-            Error::BadRequest(inner) => inner.source(),
-            Error::EmptyPattern(inner) => inner.source(),
             Error::GatewayTimeout(inner) => inner.source(),
             Error::InternalError(inner) => inner.source(),
             Error::NotFound(inner) => inner.source(),
             Error::PayloadTooLarge(inner) => inner.source(),
             Error::ResultTooLarge(inner) => inner.source(),
             Error::ServiceUnavailable(inner) => inner.source(),
-            Error::TooManySteps(inner) => inner.source(),
             Error::UnsupportedMediaType(inner) => inner.source(),
             Error::ValidationError(inner) => inner.source(),
             Error::Unhandled(inner) => ::std::option::Option::Some(&*inner.source),

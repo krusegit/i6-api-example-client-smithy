@@ -11,23 +11,13 @@ pub use crate::types::error::_gateway_timeout::GatewayTimeout;
 
 pub use crate::types::error::_validation_error::ValidationError;
 
-pub use crate::types::error::_bad_request::BadRequest;
-
 pub use crate::types::error::_payload_too_large::PayloadTooLarge;
 
 pub use crate::types::error::_unsupported_media_type::UnsupportedMediaType;
 
-pub use crate::types::error::_too_many_steps::TooManySteps;
-
-pub use crate::types::error::_empty_pattern::EmptyPattern;
-
 pub use crate::types::error::_result_too_large::ResultTooLarge;
 
 mod _bad_gateway;
-
-mod _bad_request;
-
-mod _empty_pattern;
 
 mod _gateway_timeout;
 
@@ -40,8 +30,6 @@ mod _payload_too_large;
 mod _result_too_large;
 
 mod _service_unavailable;
-
-mod _too_many_steps;
 
 mod _unsupported_media_type;
 

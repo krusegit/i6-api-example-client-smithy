@@ -4,15 +4,14 @@
 use std::collections::BTreeMap;
 use std::error::Error;
 use std::iter::{once, successors};
-use std::mem::take;
-use std::process::ExitCode;
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
+use std::{mem::take, process::ExitCode};
 
 use i6_echo_alpha::config::interceptors::BeforeTransmitInterceptorContextRef as Ctx;
 use i6_echo_alpha::config::{BehaviorVersion, ConfigBag as Bag, RuntimeComponents as Parts};
 use i6_echo_alpha::config::{Intercept, retry::RetryConfig, timeout::TimeoutConfig};
-use i6_echo_alpha::error::{BoxError, BuildError, SdkError};
+use i6_echo_alpha::error::{BoxError, BuildError, ProvideErrorMetadata, SdkError};
 use i6_echo_alpha::operation::echo::{EchoError, EchoOutput};
 use i6_echo_alpha::{Client as Alpha, types::EchoStyle};
 use i6_echo_beta::Client as Beta;
@@ -36,16 +35,18 @@ fn parse_config(args: &[String], env: Option<String>) -> Result<String, String> 
 }
 
 // ---- the cases (data) ----
-/// One request as data: `Echo(message, repeat, style)` or `Transform(text, steps)`.
+/// One request as data: `Echo(message, repeat, style)`, `Transform(text, steps)` or `InfoTypo`:
+/// `Info` at `<base>//`, answered with a 400 `ValidationError` that `InfoError` doesn't model.
 #[derive(Clone, Debug)]
 enum Call {
     Echo(&'static str, Option<i32>, Option<EchoStyle>),
     Transform(&'static str, Vec<Step>),
+    InfoTypo,
 }
 
 /// What a call produced, reduced to the parts the example checks: `Echo(message, repeated,
 /// style)`, `Transform(result, [(index, kind, output)], stats)`, `ValidationError(field, reason)`,
-/// ..., and `Other` for any other outcome (another error, an undecodable response) as text.
+/// ..., `Error(code, message)` for any other service error, `Other` for anything else as text.
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum Seen {
     Echo(String, i64, String),
@@ -53,8 +54,8 @@ enum Seen {
     ForbiddenWord(String),
     QuotaExceeded(i64),
     ValidationError(String, String),
-    TooManySteps(i64),
-    EmptyPattern(i64),
+    ResultTooLarge(i64, i64),
+    Error(String, String),
     Other(String),
 }
 
@@ -77,6 +78,7 @@ fn cases() -> Result<Vec<Case>, BuildError> {
     let upper = Step::Case(CaseStep::builder().style(CaseStyle::Upper).build()?);
     let o_to_0 = Step::Replace(Replace::builder().from("O").to("0").build()?);
     let empty = Step::Replace(Replace::builder().from("").to("x").build()?);
+    let x64 = Step::Replace(Replace::builder().from("x").to("x".repeat(64)).build()?);
     let truncate = Step::Truncate(Truncate::builder().max_chars(8).build()?);
     let four_kinds = vec![reverse.clone(), upper, o_to_0, truncate];
     let applied = [(0, "reverse", "dlrow 6i ,olleH"), (1, "case", "DLROW 6I ,OLLEH"),
@@ -85,6 +87,8 @@ fn cases() -> Result<Vec<Case>, BuildError> {
     let (echo, transform) = (Call::Echo, Call::Transform);
     let echoed = |text: &str, n, style: &str| Seen::Echo(text.to_owned(), n, style.to_owned());
     let shout = echo("hello i6 ", Some(2), Some(EchoStyle::Shout));
+    let (many, with_empty) = (vec![reverse.clone(); 17], vec![reverse, empty]);
+    let error = |code: &str, message: &str| Seen::Error(code.to_owned(), message.to_owned());
     Ok(vec![
         Case("echo (defaults)", echo("hello i6", None, None), echoed("hello i6", 1, "plain"), 1),
         Case("echo shout x2", shout, echoed("HELLO I6 HELLO I6 ", 2, "shout"), 1),
@@ -97,8 +101,13 @@ fn cases() -> Result<Vec<Case>, BuildError> {
         // smithy-rs doesn't check @range on the client; the server rejects repeat 0.
         Case("echo repeat=0", echo("hello i6", Some(0), None),
              invalid("repeat", "must be at least 1, got 0"), 1),
-        Case("transform 17 steps", transform("abc", vec![reverse; 17]), Seen::TooManySteps(16), 1),
-        Case("transform replace \"\"", transform("abc", vec![empty]), Seen::EmptyPattern(0), 1),
+        Case("transform 17 steps", transform("abc", many),
+             invalid("steps", "must have at most 16 items"), 1),
+        Case("transform replace \"\"", transform("abc", with_empty),
+             invalid("steps[1].replace.from", "must be at least 1 characters long"), 1),
+        Case("transform too large", transform("xxxxxxxxxx", vec![x64.clone(), x64]), // 10*64*64
+             Seen::ResultTooLarge(1, 10000), 1),
+        Case("info at <base>//", Call::InfoTypo, error("ValidationError", "empty path segment"), 1),
     ])
 }
 
@@ -132,42 +141,29 @@ fn transform_seen(output: TransformOutput) -> Seen {
     Seen::Transform(output.result, steps.collect(), stats)
 }
 
-/// Every modeled error of `Echo` (each displays as "Name: message"); the enum is
-/// `#[non_exhaustive]`, so `_` covers errors added to the model later.
+/// Any service error by its wire code and message, whether the operation models it (`NotFound`,
+/// `InternalError`, ...) or not (the enum's catch-all, which still carries both).
+fn error_seen(error: &impl ProvideErrorMetadata) -> Seen {
+    let (code, message) = (error.code().unwrap_or_default(), error.message());
+    Seen::Error(code.to_owned(), message.unwrap_or_default().to_owned())
+}
+
+/// The errors of `Echo` this example checks; the enums are `#[non_exhaustive]`, so `_` is needed.
 fn echo_error(error: &EchoError) -> Seen {
     match error {
         EchoError::ForbiddenWord(e) => Seen::ForbiddenWord(e.word().to_owned()),
         EchoError::QuotaExceeded(e) => Seen::QuotaExceeded(e.retry_after_ms()),
         EchoError::ValidationError(e) => invalid(e.field(), e.reason()),
-        EchoError::OutputTooLarge(e) => Seen::Other(e.to_string()),
-        EchoError::BadRequest(e) => Seen::Other(e.to_string()),
-        EchoError::NotFound(e) => Seen::Other(e.to_string()),
-        EchoError::PayloadTooLarge(e) => Seen::Other(e.to_string()),
-        EchoError::UnsupportedMediaType(e) => Seen::Other(e.to_string()),
-        EchoError::InternalError(e) => Seen::Other(e.to_string()),
-        EchoError::BadGateway(e) => Seen::Other(e.to_string()),
-        EchoError::ServiceUnavailable(e) => Seen::Other(e.to_string()),
-        EchoError::GatewayTimeout(e) => Seen::Other(e.to_string()),
-        unmodeled => Seen::Other(format!("unmodeled error: {}", chain(unmodeled))),
+        other => error_seen(other),
     }
 }
 
-/// Every modeled error of `Transform`, as for `echo_error`.
+/// The errors of `Transform` this example checks.
 fn transform_error(error: &TransformError) -> Seen {
     match error {
-        TransformError::TooManySteps(e) => Seen::TooManySteps(e.max()),
-        TransformError::EmptyPattern(e) => Seen::EmptyPattern(e.step_index()),
+        TransformError::ResultTooLarge(e) => Seen::ResultTooLarge(e.step_index(), e.max_chars()),
         TransformError::ValidationError(e) => invalid(e.field(), e.reason()),
-        TransformError::ResultTooLarge(e) => Seen::Other(e.to_string()),
-        TransformError::BadRequest(e) => Seen::Other(e.to_string()),
-        TransformError::NotFound(e) => Seen::Other(e.to_string()),
-        TransformError::PayloadTooLarge(e) => Seen::Other(e.to_string()),
-        TransformError::UnsupportedMediaType(e) => Seen::Other(e.to_string()),
-        TransformError::InternalError(e) => Seen::Other(e.to_string()),
-        TransformError::BadGateway(e) => Seen::Other(e.to_string()),
-        TransformError::ServiceUnavailable(e) => Seen::Other(e.to_string()),
-        TransformError::GatewayTimeout(e) => Seen::Other(e.to_string()),
-        unmodeled => Seen::Other(format!("unmodeled error: {}", chain(unmodeled))),
+        other => error_seen(other),
     }
 }
 
@@ -198,10 +194,8 @@ fn judge((Case(name, _, expect, attempts), (seen, at)): (&Case, &Reply)) -> Resu
 /// The report for stdout and whether every check passed.
 fn render(cases: &[Case], replies: &[Reply]) -> (String, bool) {
     let judged: Vec<_> = cases.iter().zip(replies).map(judge).collect();
-    let (passed, total) = (
-        judged.iter().filter(|line| line.is_ok()).count(),
-        judged.len(),
-    );
+    let passed = judged.iter().filter(|line| line.is_ok()).count();
+    let total = judged.len();
     let summary = format!("{passed} of {total} checks passed.");
     let lines = judged.into_iter().map(|(Ok(line) | Err(line))| line);
     let lines: Vec<_> = lines.chain(once(summary)).collect();
@@ -235,9 +229,9 @@ fn take_ms(Attempts(times): &Attempts) -> Vec<u128> {
     times.iter().map(ms).collect()
 }
 
-/// The default HTTPS client (ALPN h2/http/1.1; trusts `SSL_CERT_FILE`), standard retries
-/// (generic Smithy clients don't retry by default) and a timeout covering all attempts.
-fn clients(base: &str, attempts: &Attempts) -> (Alpha, Beta) {
+/// The default HTTPS client (ALPN h2/http/1.1; trusts `SSL_CERT_FILE`), standard retries (off by
+/// default) and a timeout over all attempts. `typo` is at `<base>//`: smithy-rs drops one `/`.
+fn clients(base: &str, attempts: &Attempts) -> (Alpha, Beta, Alpha) {
     let timeouts = TimeoutConfig::builder().operation_timeout(Duration::from_secs(10));
     let timeouts = timeouts.build();
     let alpha = i6_echo_alpha::Config::builder()
@@ -252,12 +246,13 @@ fn clients(base: &str, attempts: &Attempts) -> (Alpha, Beta) {
         .retry_config(RetryConfig::standard())
         .timeout_config(timeouts)
         .interceptor(attempts.clone());
+    let typo = alpha.clone().endpoint_url(format!("{base}//")).build();
     let alpha = Alpha::from_conf(alpha.build());
-    (alpha, Beta::from_conf(beta.build()))
+    (alpha, Beta::from_conf(beta.build()), Alpha::from_conf(typo))
 }
 
 /// Sends one call; `Err` when the platform is unreachable.
-async fn send((alpha, beta): &(Alpha, Beta), call: Call) -> Result<Seen, String> {
+async fn send((alpha, beta, typo): &(Alpha, Beta, Alpha), call: Call) -> Result<Seen, String> {
     match call {
         Call::Echo(message, repeat, style) => {
             let echo = alpha.echo().message(message).set_repeat(repeat);
@@ -266,6 +261,10 @@ async fn send((alpha, beta): &(Alpha, Beta), call: Call) -> Result<Seen, String>
         Call::Transform(text, steps) => {
             let transform = beta.transform().text(text).set_steps(Some(steps));
             observe(transform.send().await, transform_seen, transform_error)
+        }
+        Call::InfoTypo => {
+            let info = typo.info().send().await;
+            observe(info, |output| Seen::Other(output.name), error_seen)
         }
     }
 }

@@ -40,7 +40,7 @@ namespace I6Example.EchoBeta.EchoBeta.Reverse
         /// <param name="body">Text to reverse.</param>
         /// <param name="cancellationToken">Cancellation token to use when cancelling requests</param>
         /// <param name="requestConfiguration">Configuration for the request such as headers, query parameters, and middleware options.</param>
-        /// <exception cref="global::I6Example.EchoBeta.Models.BadRequestResponseContent">When receiving a 400 status code</exception>
+        /// <exception cref="global::I6Example.EchoBeta.Models.ValidationErrorResponseContent">When receiving a 400 status code</exception>
         /// <exception cref="global::I6Example.EchoBeta.Models.NotFoundResponseContent">When receiving a 404 status code</exception>
         /// <exception cref="global::I6Example.EchoBeta.Models.PayloadTooLargeResponseContent">When receiving a 413 status code</exception>
         /// <exception cref="global::I6Example.EchoBeta.Models.UnsupportedMediaTypeResponseContent">When receiving a 415 status code</exception>
@@ -61,7 +61,7 @@ namespace I6Example.EchoBeta.EchoBeta.Reverse
             var requestInfo = ToPostRequestInformation(body, requestConfiguration);
             var errorMapping = new Dictionary<string, ParsableFactory<IParsable>>
             {
-                { "400", global::I6Example.EchoBeta.Models.BadRequestResponseContent.CreateFromDiscriminatorValue },
+                { "400", global::I6Example.EchoBeta.Models.ValidationErrorResponseContent.CreateFromDiscriminatorValue },
                 { "404", global::I6Example.EchoBeta.Models.NotFoundResponseContent.CreateFromDiscriminatorValue },
                 { "413", global::I6Example.EchoBeta.Models.PayloadTooLargeResponseContent.CreateFromDiscriminatorValue },
                 { "415", global::I6Example.EchoBeta.Models.UnsupportedMediaTypeResponseContent.CreateFromDiscriminatorValue },

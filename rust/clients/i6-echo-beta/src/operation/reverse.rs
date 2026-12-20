@@ -107,18 +107,6 @@ pub(crate) mod error_registry {
                             ).with_serializable::<crate::types::error::BadGateway>(),
                 )
 .insert(
-                    crate::types::error::BadRequest::SCHEMA.shape_id().clone(),
-                    ::aws_smithy_schema::registry::RegistryEntry::new_error(
-                                crate::types::error::BadRequest::SCHEMA,
-                                |d: &mut dyn ::aws_smithy_schema::serde::ShapeDeserializer| -> ::std::result::Result<::aws_smithy_types::type_erasure::TypeErasedBox, ::aws_smithy_schema::serde::SerdeError> {
-                            ::std::result::Result::Ok(::aws_smithy_types::type_erasure::TypeErasedBox::new(crate::types::error::BadRequest::deserialize(d)?))
-                        },
-                                |d: &mut dyn ::aws_smithy_schema::serde::ShapeDeserializer| -> ::std::result::Result<::std::boxed::Box<dyn ::std::error::Error + ::std::marker::Send + ::std::marker::Sync>, ::aws_smithy_schema::serde::SerdeError> {
-                                    ::std::result::Result::Ok(::std::boxed::Box::new(crate::types::error::BadRequest::deserialize(d)?))
-                                },
-                            ).with_serializable::<crate::types::error::BadRequest>(),
-                )
-.insert(
                     crate::types::error::GatewayTimeout::SCHEMA.shape_id().clone(),
                     ::aws_smithy_schema::registry::RegistryEntry::new_error(
                                 crate::types::error::GatewayTimeout::SCHEMA,
@@ -371,25 +359,6 @@ impl ::aws_smithy_runtime_api::client::ser_de::DeserializeResponse for ReverseRe
                         ))
                     })?
                 }),
-                "BadRequest" => crate::operation::reverse::ReverseError::BadRequest({
-                    let mut deser = protocol.deserialize_error_response(response, _cfg).map_err(|e| {
-                        ::aws_smithy_runtime_api::client::orchestrator::OrchestratorError::other(::aws_smithy_runtime_api::box_error::BoxError::from(
-                            e,
-                        ))
-                    })?;
-                    let mut tmp = <crate::types::error::builders::BadRequestBuilder>::default();
-                    tmp.deserialize_members(&mut *deser).map_err(|e| {
-                        ::aws_smithy_runtime_api::client::orchestrator::OrchestratorError::other(::aws_smithy_runtime_api::box_error::BoxError::from(
-                            e,
-                        ))
-                    })?;
-                    let tmp = tmp.meta(generic);
-                    crate::serde_util::bad_request_correct_errors(tmp).build().map_err(|e| {
-                        ::aws_smithy_runtime_api::client::orchestrator::OrchestratorError::other(::aws_smithy_runtime_api::box_error::BoxError::from(
-                            e,
-                        ))
-                    })?
-                }),
                 "NotFound" => crate::operation::reverse::ReverseError::NotFound({
                     let mut deser = protocol.deserialize_error_response(response, _cfg).map_err(|e| {
                         ::aws_smithy_runtime_api::client::orchestrator::OrchestratorError::other(::aws_smithy_runtime_api::box_error::BoxError::from(
@@ -633,10 +602,8 @@ impl ::aws_smithy_runtime_api::client::interceptors::Intercept for ReverseEndpoi
 #[non_exhaustive]
 #[derive(::std::fmt::Debug)]
 pub enum ReverseError {
-    /// The request body is valid JSON but violates the operation's types or constraints: a wrong type, a missing or unknown field, an unknown enum value or union variant, or a violated field rule.
+    /// The request is invalid. The body is not JSON or does not decode as the operation's request type (a wrong type, a missing or unknown field, an unknown enum value or union variant, a violated field rule), the API rejects a value, or the request as a whole is refused (a malformed target or HTTP/1.1 request, cleartext where TLS is required).
     ValidationError(crate::types::error::ValidationError),
-    /// The request is malformed: the body is not valid JSON, or the target is invalid.
-    BadRequest(crate::types::error::BadRequest),
     /// The addressed API, route or operation does not exist.
     NotFound(crate::types::error::NotFound),
     /// The request body exceeds the size limit.
@@ -685,7 +652,6 @@ impl ReverseError {
     pub fn meta(&self) -> &::aws_smithy_types::error::ErrorMetadata {
         match self {
             Self::ValidationError(e) => ::aws_smithy_types::error::metadata::ProvideErrorMetadata::meta(e),
-            Self::BadRequest(e) => ::aws_smithy_types::error::metadata::ProvideErrorMetadata::meta(e),
             Self::NotFound(e) => ::aws_smithy_types::error::metadata::ProvideErrorMetadata::meta(e),
             Self::PayloadTooLarge(e) => ::aws_smithy_types::error::metadata::ProvideErrorMetadata::meta(e),
             Self::UnsupportedMediaType(e) => ::aws_smithy_types::error::metadata::ProvideErrorMetadata::meta(e),
@@ -699,10 +665,6 @@ impl ReverseError {
     /// Returns `true` if the error kind is `ReverseError::ValidationError`.
     pub fn is_validation_error(&self) -> bool {
         matches!(self, Self::ValidationError(_))
-    }
-    /// Returns `true` if the error kind is `ReverseError::BadRequest`.
-    pub fn is_bad_request(&self) -> bool {
-        matches!(self, Self::BadRequest(_))
     }
     /// Returns `true` if the error kind is `ReverseError::NotFound`.
     pub fn is_not_found(&self) -> bool {
@@ -737,7 +699,6 @@ impl ::std::error::Error for ReverseError {
     fn source(&self) -> ::std::option::Option<&(dyn ::std::error::Error + 'static)> {
         match self {
             Self::ValidationError(_inner) => ::std::option::Option::Some(_inner),
-            Self::BadRequest(_inner) => ::std::option::Option::Some(_inner),
             Self::NotFound(_inner) => ::std::option::Option::Some(_inner),
             Self::PayloadTooLarge(_inner) => ::std::option::Option::Some(_inner),
             Self::UnsupportedMediaType(_inner) => ::std::option::Option::Some(_inner),
@@ -753,7 +714,6 @@ impl ::std::fmt::Display for ReverseError {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
         match self {
             Self::ValidationError(_inner) => _inner.fmt(f),
-            Self::BadRequest(_inner) => _inner.fmt(f),
             Self::NotFound(_inner) => _inner.fmt(f),
             Self::PayloadTooLarge(_inner) => _inner.fmt(f),
             Self::UnsupportedMediaType(_inner) => _inner.fmt(f),
@@ -786,7 +746,6 @@ impl ::aws_smithy_types::error::metadata::ProvideErrorMetadata for ReverseError 
     fn meta(&self) -> &::aws_smithy_types::error::ErrorMetadata {
         match self {
             Self::ValidationError(_inner) => ::aws_smithy_types::error::metadata::ProvideErrorMetadata::meta(_inner),
-            Self::BadRequest(_inner) => ::aws_smithy_types::error::metadata::ProvideErrorMetadata::meta(_inner),
             Self::NotFound(_inner) => ::aws_smithy_types::error::metadata::ProvideErrorMetadata::meta(_inner),
             Self::PayloadTooLarge(_inner) => ::aws_smithy_types::error::metadata::ProvideErrorMetadata::meta(_inner),
             Self::UnsupportedMediaType(_inner) => ::aws_smithy_types::error::metadata::ProvideErrorMetadata::meta(_inner),

@@ -15,7 +15,7 @@ namespace I6Example.EchoBeta.Models
     {
         /// <summary>Stores additional data not described in the OpenAPI description found when deserializing. Can be used for serialization as well.</summary>
         public IDictionary<string, object> AdditionalData { get; set; }
-        /// <summary>Steps applied in order. More than 16 fail with `TooManySteps`(more than 64 are rejected as invalid).</summary>
+        /// <summary>Steps applied in order, at most 16.</summary>
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
 #nullable enable
         public List<global::I6Example.EchoBeta.Models.TransformUnion>? Steps { get; set; }

@@ -4,13 +4,13 @@
 #[non_exhaustive]
 #[derive(::std::clone::Clone, ::std::cmp::PartialEq, ::std::fmt::Debug)]
 pub struct Replace {
-    /// The pattern, 1 to 64 characters (empty fails with `EmptyPattern`).
+    /// The pattern, 1 to 64 characters.
     pub from: ::std::string::String,
     /// The replacement, at most 64 characters.
     pub to: ::std::string::String,
 }
 impl Replace {
-    /// The pattern, 1 to 64 characters (empty fails with `EmptyPattern`).
+    /// The pattern, 1 to 64 characters.
     pub fn from(&self) -> &str {
         use std::ops::Deref;
         self.from.deref()
@@ -36,18 +36,18 @@ pub struct ReplaceBuilder {
     pub(crate) to: ::std::option::Option<::std::string::String>,
 }
 impl ReplaceBuilder {
-    /// The pattern, 1 to 64 characters (empty fails with `EmptyPattern`).
+    /// The pattern, 1 to 64 characters.
     /// This field is required.
     pub fn from(mut self, input: impl ::std::convert::Into<::std::string::String>) -> Self {
         self.from = ::std::option::Option::Some(input.into());
         self
     }
-    /// The pattern, 1 to 64 characters (empty fails with `EmptyPattern`).
+    /// The pattern, 1 to 64 characters.
     pub fn set_from(mut self, input: ::std::option::Option<::std::string::String>) -> Self {
         self.from = input;
         self
     }
-    /// The pattern, 1 to 64 characters (empty fails with `EmptyPattern`).
+    /// The pattern, 1 to 64 characters.
     pub fn get_from(&self) -> &::std::option::Option<::std::string::String> {
         &self.from
     }

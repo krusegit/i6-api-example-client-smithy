@@ -19,7 +19,7 @@ export interface Case {
  */
 export interface Replace {
   /**
-   * The pattern, 1 to 64 characters (empty fails with `EmptyPattern`).
+   * The pattern, 1 to 64 characters.
    * @public
    */
   from: string;
@@ -273,8 +273,7 @@ export interface TransformInput {
   text: string;
 
   /**
-   * Steps applied in order. More than 16 fail with `TooManySteps`
-   * (more than 64 are rejected as invalid).
+   * Steps applied in order, at most 16.
    * @public
    */
   steps: TransformUnion[];

@@ -27,29 +27,6 @@ export class BadGateway extends __BaseException {
 }
 
 /**
- * The request is malformed: the body is not valid JSON, or the target is invalid.
- * @public
- */
-export class BadRequest extends __BaseException {
-  public static readonly shapeId: string = "i6#BadRequest";
-  readonly name = "BadRequest" as const;
-  readonly $fault = "client" as const;
-  code: string;
-  /**
-   * @internal
-   */
-  constructor(opts: __ExceptionOptionType<BadRequest, __BaseException>) {
-    super({
-      name: "BadRequest",
-      $fault: "client",
-      ...opts,
-    });
-    Object.setPrototypeOf(this, BadRequest.prototype);
-    this.code = opts.code;
-  }
-}
-
-/**
  * The API did not answer in time.
  * @public
  */
@@ -189,9 +166,13 @@ export class UnsupportedMediaType extends __BaseException {
 }
 
 /**
- * The request body is valid JSON but violates the operation's types or
- * constraints: a wrong type, a missing or unknown field, an unknown enum
- * value or union variant, or a violated field rule.
+ * The request is invalid.
+ *
+ * The body is not JSON or does not decode as the operation's request
+ * type (a wrong type, a missing or unknown field, an unknown enum value
+ * or union variant, a violated field rule), the API rejects a value, or
+ * the request as a whole is refused (a malformed target or HTTP/1.1
+ * request, cleartext where TLS is required).
  * @public
  */
 export class ValidationError extends __BaseException {
@@ -200,7 +181,8 @@ export class ValidationError extends __BaseException {
   readonly $fault = "client" as const;
   code: string;
   /**
-   * Path of the offending value (`items[2].name`; empty for the whole body).
+   * Path of the offending body value (`items[2].name`); empty for the
+   * body as a whole (malformed JSON) or the request itself.
    * @public
    */
   field: string;
@@ -224,36 +206,6 @@ export class ValidationError extends __BaseException {
     this.code = opts.code;
     this.field = opts.field;
     this.reason = opts.reason;
-  }
-}
-
-/**
- * A `replace` step has an empty `from` pattern.
- * @public
- */
-export class EmptyPattern extends __BaseException {
-  public static readonly shapeId: string = "i6.echo_beta#EmptyPattern";
-  readonly name = "EmptyPattern" as const;
-  readonly $fault = "client" as const;
-  code: string;
-  /**
-   * Index of the offending step.
-   * @public
-   */
-  step_index: number;
-
-  /**
-   * @internal
-   */
-  constructor(opts: __ExceptionOptionType<EmptyPattern, __BaseException>) {
-    super({
-      name: "EmptyPattern",
-      $fault: "client",
-      ...opts,
-    });
-    Object.setPrototypeOf(this, EmptyPattern.prototype);
-    this.code = opts.code;
-    this.step_index = opts.step_index;
   }
 }
 
@@ -292,35 +244,5 @@ export class ResultTooLarge extends __BaseException {
     this.code = opts.code;
     this.step_index = opts.step_index;
     this.max_chars = opts.max_chars;
-  }
-}
-
-/**
- * The pipeline has more than 16 steps.
- * @public
- */
-export class TooManySteps extends __BaseException {
-  public static readonly shapeId: string = "i6.echo_beta#TooManySteps";
-  readonly name = "TooManySteps" as const;
-  readonly $fault = "client" as const;
-  code: string;
-  /**
-   * The most steps allowed (16).
-   * @public
-   */
-  max: number;
-
-  /**
-   * @internal
-   */
-  constructor(opts: __ExceptionOptionType<TooManySteps, __BaseException>) {
-    super({
-      name: "TooManySteps",
-      $fault: "client",
-      ...opts,
-    });
-    Object.setPrototypeOf(this, TooManySteps.prototype);
-    this.code = opts.code;
-    this.max = opts.max;
   }
 }

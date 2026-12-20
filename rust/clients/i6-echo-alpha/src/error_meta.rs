@@ -5,8 +5,6 @@
 pub enum Error {
     /// The proxy could not reach the API or got an invalid response from it.
     BadGateway(crate::types::error::BadGateway),
-    /// The request is malformed: the body is not valid JSON, or the target is invalid.
-    BadRequest(crate::types::error::BadRequest),
     /// The message contains a forbidden word (`forbidden`, `secret` or `classified`, compared case-insensitively on words split at non-alphanumeric characters).
     ForbiddenWord(crate::types::error::ForbiddenWord),
     /// The API did not answer in time.
@@ -15,8 +13,6 @@ pub enum Error {
     InternalError(crate::types::error::InternalError),
     /// The addressed API, route or operation does not exist.
     NotFound(crate::types::error::NotFound),
-    /// The output would be longer than 100000 characters.
-    OutputTooLarge(crate::types::error::OutputTooLarge),
     /// The request body exceeds the size limit.
     PayloadTooLarge(crate::types::error::PayloadTooLarge),
     /// The echo quota is exhausted: sent when the message is exactly `trigger:quota` (a deterministic demo trigger). Retry after `retry_after_ms`.
@@ -25,7 +21,7 @@ pub enum Error {
     ServiceUnavailable(crate::types::error::ServiceUnavailable),
     /// The request body is not `application/json`.
     UnsupportedMediaType(crate::types::error::UnsupportedMediaType),
-    /// The request body is valid JSON but violates the operation's types or constraints: a wrong type, a missing or unknown field, an unknown enum value or union variant, or a violated field rule.
+    /// The request is invalid. The body is not JSON or does not decode as the operation's request type (a wrong type, a missing or unknown field, an unknown enum value or union variant, a violated field rule), the API rejects a value, or the request as a whole is refused (a malformed target or HTTP/1.1 request, cleartext where TLS is required).
     ValidationError(crate::types::error::ValidationError),
     /// An unexpected error occurred (e.g., invalid JSON returned by the service or an unknown error code).
     #[deprecated(note = "Matching `Unhandled` directly is not forwards compatible. Instead, match using a \
@@ -40,12 +36,10 @@ impl ::std::fmt::Display for Error {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Error::BadGateway(inner) => inner.fmt(f),
-            Error::BadRequest(inner) => inner.fmt(f),
             Error::ForbiddenWord(inner) => inner.fmt(f),
             Error::GatewayTimeout(inner) => inner.fmt(f),
             Error::InternalError(inner) => inner.fmt(f),
             Error::NotFound(inner) => inner.fmt(f),
-            Error::OutputTooLarge(inner) => inner.fmt(f),
             Error::PayloadTooLarge(inner) => inner.fmt(f),
             Error::QuotaExceeded(inner) => inner.fmt(f),
             Error::ServiceUnavailable(inner) => inner.fmt(f),
@@ -73,12 +67,10 @@ impl ::aws_smithy_types::error::metadata::ProvideErrorMetadata for Error {
     fn meta(&self) -> &::aws_smithy_types::error::metadata::ErrorMetadata {
         match self {
             Self::BadGateway(inner) => inner.meta(),
-            Self::BadRequest(inner) => inner.meta(),
             Self::ForbiddenWord(inner) => inner.meta(),
             Self::GatewayTimeout(inner) => inner.meta(),
             Self::InternalError(inner) => inner.meta(),
             Self::NotFound(inner) => inner.meta(),
-            Self::OutputTooLarge(inner) => inner.meta(),
             Self::PayloadTooLarge(inner) => inner.meta(),
             Self::QuotaExceeded(inner) => inner.meta(),
             Self::ServiceUnavailable(inner) => inner.meta(),
@@ -106,7 +98,6 @@ impl From<crate::operation::echo::EchoError> for Error {
     fn from(err: crate::operation::echo::EchoError) -> Self {
         match err {
             crate::operation::echo::EchoError::ValidationError(inner) => Error::ValidationError(inner),
-            crate::operation::echo::EchoError::BadRequest(inner) => Error::BadRequest(inner),
             crate::operation::echo::EchoError::NotFound(inner) => Error::NotFound(inner),
             crate::operation::echo::EchoError::PayloadTooLarge(inner) => Error::PayloadTooLarge(inner),
             crate::operation::echo::EchoError::UnsupportedMediaType(inner) => Error::UnsupportedMediaType(inner),
@@ -115,7 +106,6 @@ impl From<crate::operation::echo::EchoError> for Error {
             crate::operation::echo::EchoError::ServiceUnavailable(inner) => Error::ServiceUnavailable(inner),
             crate::operation::echo::EchoError::GatewayTimeout(inner) => Error::GatewayTimeout(inner),
             crate::operation::echo::EchoError::ForbiddenWord(inner) => Error::ForbiddenWord(inner),
-            crate::operation::echo::EchoError::OutputTooLarge(inner) => Error::OutputTooLarge(inner),
             crate::operation::echo::EchoError::QuotaExceeded(inner) => Error::QuotaExceeded(inner),
             crate::operation::echo::EchoError::Unhandled(inner) => Error::Unhandled(inner),
         }
@@ -151,12 +141,10 @@ impl ::std::error::Error for Error {
     fn source(&self) -> std::option::Option<&(dyn ::std::error::Error + 'static)> {
         match self {
             Error::BadGateway(inner) => inner.source(),
-            Error::BadRequest(inner) => inner.source(),
             Error::ForbiddenWord(inner) => inner.source(),
             Error::GatewayTimeout(inner) => inner.source(),
             Error::InternalError(inner) => inner.source(),
             Error::NotFound(inner) => inner.source(),
-            Error::OutputTooLarge(inner) => inner.source(),
             Error::PayloadTooLarge(inner) => inner.source(),
             Error::QuotaExceeded(inner) => inner.source(),
             Error::ServiceUnavailable(inner) => inner.source(),

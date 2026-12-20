@@ -6,11 +6,11 @@
 > OpenAPI generator. The only input is the Smithy model the platform serves
 > (`model/i6-api.smithy.json`). [Why](#why-smithy--openapi)
 
-The whole example is [`example/Program.cs`](example/Program.cs) (187 lines). It uses Kiota's
+The whole example is [`example/Program.cs`](example/Program.cs) (206 lines). It uses Kiota's
 default `HttpClient` and middleware, with nothing transport-specific. Its core:
 
 ```csharp
-using var adapter = new DefaultRequestAdapter(new AnonymousAuthenticationProvider()) { BaseUrl = baseUrl.TrimEnd('/') };
+using var adapter = new DefaultRequestAdapter(new AnonymousAuthenticationProvider()) { BaseUrl = baseUrl };
 var alpha = new EchoAlphaClient(adapter).EchoAlpha;
 var beta = new EchoBetaClient(adapter).EchoBeta;
 
@@ -32,17 +32,18 @@ try
 {
     await alpha.Echo.PostAsync(new() { Message = "hello i6", Repeat = 0 });
 }
-catch (Alpha.BadRequestResponseContent e)   // Kiota's exception for HTTP 400 on echo
+catch (Alpha.ValidationErrorResponseContent e)   // the generated exception for HTTP 400 on echo
 {
-    // The real error is ValidationError (x-amzn-errortype); its field/reason are in AdditionalData.
-    Console.WriteLine($"{ErrorType(e)}: {e.AdditionalData["field"]} {e.AdditionalData["reason"]}");
+    Console.WriteLine($"{e.Code}: {e.Field} {e.Reason}");   // ValidationError: repeat must be at least 1, got 0
 }
 ```
 
 The full file also calls echo with only `message` (printing the JSON Kiota sends), prints every
-applied step and the `stats` map, and catches ForbiddenWord, QuotaExceeded, ValidationError,
-TooManySteps and EmptyPattern, each as a generated exception type. It checks every answer
-(`ok`/`FAIL` per line) and exits 1 if a check fails or the platform can't be reached.
+applied step and the `stats` map, and catches ForbiddenWord (`Word`), QuotaExceeded
+(`RetryAfterMs`), ValidationError (`Field`, `Reason`: repeat 0, 17 steps, an empty `replace.from`)
+and ResultTooLarge (`StepIndex`, `MaxChars`), each as its own generated exception type, plus an
+error the operation doesn't declare, which arrives as a plain `ApiException`. It checks every
+answer (`ok`/`FAIL` per line) and exits 1 if a check fails or the platform can't be reached.
 
 ## Use it in your own project
 
@@ -72,7 +73,7 @@ dotnet run --project example -- http://127.0.0.1:8443   # cleartext works too
 
 ```
      sending {"message":"hello i6","repeat":1}
-ok   echo (defaults): "hello i6" repeated 1, style Plain, served by echo-alpha (c56a876593ca747b2db91d61e6a296d7)
+ok   echo (defaults): "hello i6" repeated 1, style Plain, served by echo-alpha (33f8a6cb06559365cb36f72509f6fb83)
 ok   echo (shout, repeat 2): "HELLO I6 HELLO I6 " repeated 2, style Shout
 ok   transform: "DLR0W 6I", served by echo-beta
 ok   applied steps: 4
@@ -81,11 +82,13 @@ ok     step 1: Case (step echoed as case) -> "DLROW 6I ,OLLEH"
 ok     step 2: Replace (step echoed as replace) -> "DLR0W 6I ,0LLEH"
 ok     step 3: Truncate (step echoed as truncate) -> "DLR0W 6I"
 ok   stats: chars_in=15 (Decimal), chars_out=8 (Decimal), steps=4 (Decimal)
-ok   forbidden word -> OutputTooLargeResponseContent: HTTP 422, x-amzn-errortype ForbiddenWord: word=secret, the message contains the forbidden word `secret`
-ok   quota -> QuotaExceededResponseContent: HTTP 429, x-amzn-errortype QuotaExceeded: retry_after_ms=1000, 3 attempts
-ok   repeat 0 -> BadRequestResponseContent: HTTP 400, x-amzn-errortype ValidationError: field=repeat, reason=must be at least 1, got 0
-ok   17 steps -> TooManyStepsResponseContent: HTTP 400, x-amzn-errortype TooManySteps: max=16
-ok   empty pattern -> ResultTooLargeResponseContent: HTTP 422, x-amzn-errortype EmptyPattern: step_index=0
+ok   forbidden word -> ForbiddenWordResponseContent: HTTP 422: word=secret, the message contains the forbidden word `secret`
+ok   quota -> QuotaExceededResponseContent: HTTP 429: retry_after_ms=1000, 3 attempts in 2.1 s
+ok   repeat 0 -> ValidationErrorResponseContent: HTTP 400: field=repeat, reason=must be at least 1, got 0
+ok   17 steps -> ValidationErrorResponseContent: HTTP 400: field=steps, reason=must have at most 16 items
+ok   empty pattern -> ValidationErrorResponseContent: HTTP 400: field=steps[1].replace.from, reason=must be at least 1 characters long
+ok   result too large -> ResultTooLargeResponseContent: HTTP 422: step_index=1, max_chars=10000
+ok   unknown error -> ApiException: HTTP 400, x-amzn-errortype ValidationError: The server returned an unexpected status code and no error factory is registered for this code: 400
 All checks passed.
 ```
 
@@ -146,56 +149,62 @@ a header-aware C# client.
 Observed live against the platform unless marked "by inspection" (of the generated code or of
 the OpenAPI documents).
 
-**Typed errors: one exception class per status code, not per error shape.**
-Every error shape that survives the conversion is a generated exception (`…ResponseContent :
-ApiException`), and Kiota picks it by HTTP status alone; `x-amzn-errortype` and the body's `code`
-are ignored. OpenAPI has one response per status, and smithy-openapi 1.75.1 silently keeps one
-shape per status per operation (by inspection of `tools/dotnet/openapi/*.json`):
+**Typed errors: one exception class per error shape.** Every error shape is a generated
+exception (`…ResponseContent : ApiException`) with typed members, and Kiota picks it by HTTP
+status alone; `x-amzn-errortype` and the body's `code` are not read. That is enough now: the
+platform declares at most one error shape per status per operation (enforced when it is built),
+so smithy-openapi 1.75.1 has no status conflicts to resolve and every status maps to its own
+class (by inspection of `tools/dotnet/openapi/*.json` and the generated request builders):
 
-| Operation | Status | Error shapes in the model | Generated exception | Members of the others |
+| Operation | Status | Error shape | Generated exception | Typed members (observed live) |
 |---|---|---|---|---|
-| echo | 400 | ValidationError, BadRequest | `BadRequestResponseContent` | ValidationError's `field`, `reason` → `AdditionalData` |
-| echo | 422 | ForbiddenWord, OutputTooLarge | `OutputTooLargeResponseContent` | ForbiddenWord's `word` → `AdditionalData` |
-| transform | 400 | ValidationError, BadRequest, TooManySteps | `TooManyStepsResponseContent` | ValidationError and BadRequest arrive as TooManySteps (`Max` null; `field`, `reason` → `AdditionalData`) |
-| transform | 422 | EmptyPattern, ResultTooLarge | `ResultTooLargeResponseContent` | EmptyPattern's `step_index` fills `StepIndex` (same name) |
-| reverse | 400 | ValidationError, BadRequest | `BadRequestResponseContent` | as for echo |
+| echo | 400 | ValidationError | `ValidationErrorResponseContent` | `Field` `repeat`, `Reason` `must be at least 1, got 0` |
+| echo | 422 | ForbiddenWord | `ForbiddenWordResponseContent` | `Word` `secret` |
+| echo | 429 | QuotaExceeded | `QuotaExceededResponseContent` | `RetryAfterMs` 1000 |
+| transform | 400 | ValidationError | `ValidationErrorResponseContent` | `Field` `steps` / `steps[1].replace.from`, `Reason` |
+| transform | 422 | ResultTooLarge | `ResultTooLargeResponseContent` | `StepIndex` 1, `MaxChars` 10000 |
+| reverse | 400 | ValidationError | `ValidationErrorResponseContent` | (by inspection) |
 
-So there is no `ValidationErrorResponseContent`, `ForbiddenWordResponseContent` or
-`EmptyPatternResponseContent`. To tell the errors apart, catch the status's exception and read
-`ResponseHeaders["x-amzn-errortype"]`, as the example does; members the class lacks are in
-`AdditionalData` (strings as `string`, numbers as `decimal`).
+All of them also have `Code` (the body's `code`, the error's name) and `MessageEscaped`. The
+example no longer reads `x-amzn-errortype` or `AdditionalData` to tell errors apart; before, the
+platform had two or three shapes on echo 400/422 and transform 400/422, smithy-openapi silently
+kept one per status, and the example had to catch a neighbour's class (`BadRequest`,
+`OutputTooLarge`, `TooManySteps`) and dispatch on the header. smithy-openapi's
+`onErrorStatusConflict` setting no longer matters, since there are no conflicts.
 
-smithy-openapi's only other setting for this, `"onErrorStatusConflict": "oneOf"` (re-tested with
-Kiota 1.40.0), is worse: it emits `Echo400ErrorResponseContent = oneOf [ValidationError,
-BadRequest]` etc. without a discriminator, and Kiota then drops those statuses altogether, so
-400 and 422 throw a bare `ApiException`:
-```
-OpenAPI warning: #/ - The schema Echo400ErrorResponseContent is a polymorphic type but does not define a discriminator. This will result in serialization errors.
-warn: Kiota.Builder.KiotaBuilder[15504111]
-      Could not create error type for 400 in Echo
-```
-(the same for 422 in Echo, 400 in Reverse, and 400/422 in Transform). The default is kept.
+**Undeclared errors: a plain `ApiException`.** A status the operation doesn't declare has no
+generated class, so Kiota throws `ApiException` itself, with `ResponseStatusCode` and
+`ResponseHeaders` (so `x-amzn-errortype` is still readable) but not the body; its `Message` is
+`The server returned an unexpected status code and no error factory is registered for this
+code: 400`. The live trigger: `info` declares no 400, and the platform answers a path with an
+empty segment (`/echo-alpha//info`) with a 400 ValidationError. A base URL ending in `/` doesn't
+produce that path here: Kiota's adapter trims a trailing `/` from `BaseUrl` (which is also why the
+example no longer trims it), so `https://localhost:8443/` works like `https://localhost:8443`. The
+example sends it with the generated builder's `WithUrl` instead
+(`alpha.Info.WithUrl($"{adapter.BaseUrl}/echo-alpha//info").GetAsync()`).
 
 **@retryable: not seen; Kiota retries 429/503/504 by status.** `@retryable` does not survive
 into OpenAPI. Kiota's default `RetryHandler` retries any 429, 503 or 504, including POST
 (`RetryUnprocessedMutationsOnly` is false by default). It doesn't read `retry_after_ms`, but the
 platform also sends `Retry-After: 1` with `QuotaExceeded`, and Kiota waits exactly that long
-instead of `Delay * 2^n` seconds (3, 6, 12 by default; a per-request `Delay` is ignored too). With
-the defaults, `trigger:quota` is now sent 4 times over about 3 s, 1 s apart (before the header:
-21 s). When `MaxRetry` runs out, Kiota still throws `AggregateException("Too many retries
-performed…")` whose inner exceptions are plain `ApiException`s, not
-`QuotaExceededResponseContent`, so the default isn't enough for the typed-error demo. Retries also
-add a `Retry-Attempt` header. The example passes a per-request `RetryHandlerOption` (MaxRetry 2)
-whose `ShouldRetry` delegate counts the attempts and returns false on the last one, so the
-response reaches the generated exception. It made 3 attempts, which the proxy log confirms: 3
-POSTs answered 429, 1 s apart. (It used to set `Delay = 1` as well, to keep the 3/6 s default
-waits out of the example; the header made that unnecessary.)
+instead of `Delay * 2^n` seconds (3, 6, 12 by default; a per-request `Delay` is ignored too).
+Re-checked with Microsoft.Kiota.Bundle 2.2.0 and no `RetryHandlerOption` (with a test
+`DelegatingHandler` after the default handlers, not part of the example): `trigger:quota` is sent
+4 times over about 3 s, 1 s apart (the retries carry `Retry-Attempt: 1..3`), and then Kiota throws
+`AggregateException("Too many retries performed. More than 3 retries encountered…")` whose four
+inner exceptions are plain `ApiException`s (status 429, with the response headers and the body
+in `Message`), not `QuotaExceededResponseContent`. So the default still isn't enough for the
+typed-error demo, and the example keeps its one workaround: a per-request `RetryHandlerOption`
+(MaxRetry 2) whose `ShouldRetry` delegate counts the attempts and returns false on the last one,
+so the response reaches the generated exception. It makes 3 attempts in about 2 s. (Setting
+`MaxRetry = 0` or a `ShouldRetry` that always returns false would give the typed exception on the
+first attempt.)
 
 The `Retry-After` and `x-amzn-errortype` response headers are declared in the platform's own
-OpenAPI documents, but not in the Smithy model (intentionally), and this client is generated from
-OpenAPI that smithy-openapi produces from the Smithy model. So neither header is in
-`tools/dotnet/openapi/*.json` or the Kiota client; Kiota's `RetryHandler` reads `Retry-After` from
-the response at run time regardless.
+OpenAPI documents, but not in the Smithy model (intentionally; only the documentation text
+mentions `Retry-After`), and this client is generated from OpenAPI that smithy-openapi produces
+from the Smithy model. So neither header is declared in `tools/dotnet/openapi/*.json` or the
+Kiota client; Kiota's `RetryHandler` reads `Retry-After` from the response at run time regardless.
 
 **Enums.** `EchoStyle`, `CaseStyle` and `StepKind` are C# enums with `[EnumMember]` wire names.
 An unknown value in a response becomes `null`, and the raw string is lost (it is not kept in
@@ -236,5 +245,5 @@ it). The CA is trusted through `SSL_CERT_FILE`; without it, TLS fails with `Part
 - Every Kiota run warns `A servers entry (v3) … was not present in the OpenAPI description`.
   Smithy-derived OpenAPI has no `servers`, so the base URL is set on the adapter.
 - Calls are built from URL paths (`alpha.Echo.PostAsync` on `client.EchoAlpha`), not operation
-  names. Model names come from smithy-openapi (`EchoRequestContent`, `BadRequestResponseContent`).
+  names. Model names come from smithy-openapi (`EchoRequestContent`, `ValidationErrorResponseContent`).
   An error's `message` member becomes `MessageEscaped`, because `ApiException.Message` exists.

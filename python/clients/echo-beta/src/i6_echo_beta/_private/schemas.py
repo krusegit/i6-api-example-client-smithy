@@ -13,11 +13,10 @@ _sE = "smithy.api#httpError"
 _c = "code"
 _sm = "smithy.api#required"
 _m = "message"
-_BR = "BadRequest"
-_cl = "client"
 _GT = "GatewayTimeout"
 _IE = "InternalError"
 _NF = "NotFound"
+_cl = "client"
 _PTL = "PayloadTooLarge"
 _SU = "ServiceUnavailable"
 _smi = "smithy.api#retryable"
@@ -80,10 +79,7 @@ _rev = "reversed"
 _cc = "char_count"
 _sb = "served_by"
 _Re = "Reverse"
-_EP = "EmptyPattern"
 _RTL = "ResultTooLarge"
-_TMS = "TooManySteps"
-_ma = "max"
 _TISL = "TransformInputStepsList"
 _TI = "TransformInput"
 _step = "steps"
@@ -104,15 +100,6 @@ BAD_GATEWAY: StaticSchema = (
     n0,
     _BG,
     {_s: _se, _sE: 502},
-    (_c, _m),
-    ((3, 1), (3, 1)),
-)
-
-BAD_REQUEST: StaticSchema = (
-    18,
-    n0,
-    _BR,
-    {_s: _cl, _sE: 400},
     (_c, _m),
     ((3, 1), (3, 1)),
 )
@@ -277,7 +264,6 @@ REVERSE: StaticOperationSchema = (
     REVERSE_OUTPUT,
     (
         VALIDATION_ERROR,
-        BAD_REQUEST,
         NOT_FOUND,
         PAYLOAD_TOO_LARGE,
         UNSUPPORTED_MEDIA_TYPE,
@@ -288,15 +274,6 @@ REVERSE: StaticOperationSchema = (
     ),
 )
 
-EMPTY_PATTERN: StaticSchema = (
-    18,
-    n1,
-    _EP,
-    {_s: _cl, _sE: 422},
-    (_c, _m, _si),
-    ((3, 1), (3, 1), (8, 1)),
-)
-
 RESULT_TOO_LARGE: StaticSchema = (
     18,
     n1,
@@ -304,15 +281,6 @@ RESULT_TOO_LARGE: StaticSchema = (
     {_s: _cl, _sE: 422},
     (_c, _m, _si, _mc),
     ((3, 1), (3, 1), (8, 1), (8, 1)),
-)
-
-TOO_MANY_STEPS: StaticSchema = (
-    18,
-    n1,
-    _TMS,
-    {_s: _cl, _sE: 400},
-    (_c, _m, _ma),
-    ((3, 1), (3, 1), (8, 1)),
 )
 
 TRANSFORM_INPUT_STEPS_LIST: StaticSchema = (
@@ -379,7 +347,6 @@ TRANSFORM: StaticOperationSchema = (
     TRANSFORM_OUTPUT,
     (
         VALIDATION_ERROR,
-        BAD_REQUEST,
         NOT_FOUND,
         PAYLOAD_TOO_LARGE,
         UNSUPPORTED_MEDIA_TYPE,
@@ -387,8 +354,6 @@ TRANSFORM: StaticOperationSchema = (
         BAD_GATEWAY,
         SERVICE_UNAVAILABLE,
         GATEWAY_TIMEOUT,
-        TOO_MANY_STEPS,
-        EMPTY_PATTERN,
         RESULT_TOO_LARGE,
     ),
 )

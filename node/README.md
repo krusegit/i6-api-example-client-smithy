@@ -1,10 +1,10 @@
 # i6 API example client: Node.js / TypeScript (Smithy)
 
-The whole example is one file, [`main.ts`](main.ts) (168 lines). Its core:
+The whole example is one file, [`main.ts`](main.ts) (205 lines). Its core:
 
 ```ts
 import { EchoAlpha, EchoStyle, QuotaExceeded } from "@i6-example/echo-alpha-client";
-import { CaseStyle, EchoBeta, TooManySteps, type TransformUnion } from "@i6-example/echo-beta-client";
+import { CaseStyle, EchoBeta, ResultTooLarge, type TransformUnion } from "@i6-example/echo-beta-client";
 
 // Default HTTP stack; a private CA is trusted through NODE_EXTRA_CA_CERTS.
 const alpha = new EchoAlpha({ endpoint: baseUrl });
@@ -27,14 +27,27 @@ try {
   await alpha.echo({ message: "trigger:quota" });
 } catch (err) {
   if (!(err instanceof QuotaExceeded)) throw err;
-  console.log(err.retry_after_ms, err.$metadata.attempts, err.$metadata.totalRetryDelay); // 1000 3 2251
+    console.log(err.retry_after_ms, err.$metadata.attempts, err.$metadata.totalRetryDelay); // 1000 3 2842
+}
+
+const growing: TransformUnion[] = [
+  { replace: { from: "x", to: "y".repeat(64) } },
+  { replace: { from: "y", to: "z".repeat(64) } },
+];
+try {
+  await beta.transform({ text: "x".repeat(10), steps: growing });
+} catch (err) {
+  if (!(err instanceof ResultTooLarge)) throw err;
+  console.log(err.step_index, err.max_chars); // 1 10000
 }
 ```
 
 The full file also sends `echo` with only `message` (server-side defaults),
-and checks the typed errors `ForbiddenWord` (`word`), `ValidationError`
-(`field`, `reason`), `TooManySteps` (`max`) and `EmptyPattern`
-(`step_index`). It prints one `PASS`/`FAIL` line per check.
+checks the typed errors `ForbiddenWord` (`word`) and `ValidationError`
+(`field`, `reason`: `repeat` 0, 17 transform steps, an empty `replace.from`),
+and calls `info` through `<base>//` to get an error the operation does not
+declare (see [Typed errors](#how-the-generated-client-behaves)). It prints
+one `PASS`/`FAIL` line per check.
 
 The client classes, input/output types, enums, unions and error classes all
 come from [smithy-typescript](https://github.com/smithy-lang/smithy-typescript),
@@ -99,12 +112,11 @@ certificates or turns off verification. Exit codes:
 
 - `0`: every check passed.
 - `1`: a check failed, an unexpected error occurred, or the platform could
-  not be reached (two lines: the URL with the error code, e.g.
-  `ECONNREFUSED` or `UNABLE_TO_VERIFY_LEAF_SIGNATURE`, plus a hint; no stack
-  trace).
+  not be reached (one line: the URL with the error code, e.g.
+  `ECONNREFUSED` or `UNABLE_TO_VERIFY_LEAF_SIGNATURE`; no stack trace).
 - `2`: bad arguments.
 
-Output against the live platform (`https://localhost:8443`, exit 0, 2.2 s,
+Output against the live platform (`https://localhost:8443`, exit 0, 3.3 s,
 most of it the retried `QuotaExceeded`; `http://127.0.0.1:8443` gives the
 same):
 
@@ -115,10 +127,10 @@ echo: "HELLO I6 HELLO I6 " x2 style=shout
   PASS echo shout
 ForbiddenWord: word=secret (the message contains the forbidden word `secret`)
   PASS ForbiddenWord.word
-QuotaExceeded: retry_after_ms=1000 attempts=3 backoff=2251 ms
+QuotaExceeded: retry_after_ms=1000 attempts=3 backoff=2842 ms
   PASS QuotaExceeded
 ValidationError: field=repeat reason=must be at least 1, got 0
-  PASS ValidationError
+  PASS ValidationError repeat
 transform: "DLR0W 6I"
     [0] reverse  reverse                -> "dlrow 6i ,olleH"
     [1] case     case upper             -> "DLROW 6I ,OLLEH"
@@ -130,15 +142,20 @@ transform: "DLR0W 6I"
   PASS applied outputs
   PASS applied steps round-trip
   PASS stats
-TooManySteps: max=16
-  PASS TooManySteps.max
-EmptyPattern: step_index=1
-  PASS EmptyPattern.step_index
-All 12 checks passed.
+ValidationError: field=steps reason=must have at most 16 items
+  PASS ValidationError 17 steps
+ValidationError: field=steps[1].replace.from reason=must be at least 1 characters long
+  PASS ValidationError empty pattern
+ResultTooLarge: step_index=1 max_chars=10000
+  PASS ResultTooLarge
+info via https://localhost:8443//: ValidationError ($fault=client, HTTP 400): empty path segment
+  PASS undeclared error
+  PASS undeclared error typed
+All 15 checks passed.
 ```
 
 With nothing listening, the client retries `ECONNREFUSED` (3 attempts) and the
-example exits 1 after about 0.4 s. Without `NODE_EXTRA_CA_CERTS` it exits 1
+example exits 1 after about 0.3 s. Without `NODE_EXTRA_CA_CERTS` it exits 1
 with `UNABLE_TO_VERIFY_LEAF_SIGNATURE` (not retried).
 
 ## Regenerate the clients
@@ -197,15 +214,27 @@ process open.
 
 **Typed errors.** One class per error shape, each a subclass of the
 package's `EchoAlphaServiceException` / `EchoBetaServiceException` with the
-modeled members as fields (`word`, `retry_after_ms`, `field`/`reason`, `max`,
-`step_index`) and `$metadata.httpStatusCode`. `instanceof` works for every
-one. The error is chosen by the `x-amzn-errortype` header, else the body's
-`code`, never by status alone, so the 400 (`ValidationError`, `BadRequest`,
-`TooManySteps`) and 422 (`ForbiddenWord`/`OutputTooLarge`,
-`EmptyPattern`/`ResultTooLarge`) collisions do not matter. A response with
-neither becomes the base class with `name: "Unknown"`. Each package has its
-own copy of the shared `i6#…` errors, so check `ValidationError` against the
-package whose client threw it.
+modeled members as fields (`word`, `retry_after_ms`, `field`/`reason`,
+`step_index`/`max_chars`) and `$metadata.httpStatusCode`. `instanceof` works
+for every one. The error is chosen by the `x-amzn-errortype` header, else the
+body's `code`, never by status alone. Each package has its own copy of the
+shared `i6#…` errors, so check `ValidationError` against the package whose
+client threw it.
+
+**Errors an operation does not declare.** The class is looked up by name
+among all error shapes of the service, not the operation's own list. `Info`
+declares no 400, yet the platform's 400 `ValidationError` for an empty path
+segment arrives as the typed `ValidationError` (`field` `""`, `reason`
+`empty path segment`, `$fault` `client`, one attempt). The client builds the
+path by appending the operation path to the base URL's path as a string, and
+drops only a bare `/`: `<base>/` sends `/echo-alpha/info`, but `<base>//`
+sends `///echo-alpha/info`, and a base path ending in `/` (`<base>/i6/`)
+sends `/i6//echo-alpha/info`. `main.ts` uses `<base>//` to trigger it. An
+error name the service does not model at all (none is reachable on the live
+platform; checked with a stubbed response) becomes the base
+`…ServiceException` with `name` set to that name, `$fault` from the status
+(`client` below 500), `message` from the body, and the body's other members
+as untyped extra properties.
 
 **@retryable.** `QuotaExceeded` gets `$retryable = {}`. The standard retry
 strategy (default 3 attempts) retries it: HTTP 429 classifies it as a
@@ -214,7 +243,7 @@ The platform sends `Retry-After: 1` with it, and the client honours that
 header: each retry waits `max(jittered backoff, Retry-After)` (the backoff is
 random × 1 s, then random × 2 s for throttling; the header wait is capped at
 backoff + 5 s). Observed live: `$metadata.attempts` 3 and `totalRetryDelay`
-2.0–2.7 s over eight runs (before the header was sent: 1.4–2.1 s). It would
+2.0–2.8 s over eight runs (before the header was sent: 1.4–2.1 s). It would
 read `x-amz-retry-after` the same way, but not the body's `retry_after_ms`.
 
 **Enums** are a `const` object (`EchoStyle.SHOUT === "shout"`) plus a union
@@ -231,8 +260,9 @@ it back as `{"rot13": …}`, which the platform rejects with `ValidationError`.
 **Defaults and constraints.** Members with a model `@default` are optional in
 the input types and omitted when unset (the request body is just
 `{"message": …}`); the server applies the defaults. `@range` and `@length` are
-not checked client-side: `repeat: 0` and a 10 001-character message reach the
-server and come back as `ValidationError`.
+not checked client-side: `repeat: 0`, a 10 001-character message, 17
+transform steps and an empty `replace.from` reach the server and come back as
+`ValidationError` with the member's path in `field` (`steps[1].replace.from`).
 
 ## Findings
 

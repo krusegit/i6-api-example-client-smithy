@@ -34,13 +34,13 @@ namespace I6Example.EchoBeta.EchoBeta.Transform
         {
         }
         /// <summary>
-        /// Apply a pipeline of text transformationsApplies `steps` to `text` in order and returns the result, every step&apos;s output and statistics (`chars_in`, `chars_out`, `steps`). A step is an object with exactly one key: `reverse` (by Unicode scalar value), `case` (`upper`, `lower`, or `title`: first character of each whitespace-separated word uppercased, the rest lowercased), `replace` (every occurrence of `from` by `to`) or `truncate` (keep the first `max_chars` characters).Errors:- `TooManySteps` (400): more than 16 steps (more than 64 are a `ValidationError`).- `EmptyPattern` (422): a `replace` step has an empty `from`; `step_index` names it.- `ResultTooLarge` (422): a step&apos;s result is longer than 10000 characters; `step_index` names it.Steps run in order, so the first failing step decides; `TooManySteps` is checked first.
+        /// Apply a pipeline of text transformationsApplies `steps` to `text` in order and returns the result, every step&apos;s output and statistics (`chars_in`, `chars_out`, `steps`). A step is an object with exactly one key: `reverse` (by Unicode scalar value), `case` (`upper`, `lower`, or `title`: first character of each whitespace-separated word uppercased, the rest lowercased), `replace` (every occurrence of `from` by `to`) or `truncate` (keep the first `max_chars` characters). At most 16 steps; a `replace.from` has 1 to 64 characters.Errors:- `ValidationError` (400): the request breaks a field rule, e.g. more than 16 steps (`field` `steps`) or an empty `replace.from` (`field` `steps[&lt;i&gt;].replace.from`).- `ResultTooLarge` (422): a step&apos;s result is longer than 10000 characters; `step_index` names it. Steps run in order, so the first such step decides.
         /// </summary>
         /// <returns>A <see cref="global::I6Example.EchoBeta.Models.TransformResponseContent"/></returns>
         /// <param name="body">A text and the pipeline of steps to apply to it, in order.</param>
         /// <param name="cancellationToken">Cancellation token to use when cancelling requests</param>
         /// <param name="requestConfiguration">Configuration for the request such as headers, query parameters, and middleware options.</param>
-        /// <exception cref="global::I6Example.EchoBeta.Models.TooManyStepsResponseContent">When receiving a 400 status code</exception>
+        /// <exception cref="global::I6Example.EchoBeta.Models.ValidationErrorResponseContent">When receiving a 400 status code</exception>
         /// <exception cref="global::I6Example.EchoBeta.Models.NotFoundResponseContent">When receiving a 404 status code</exception>
         /// <exception cref="global::I6Example.EchoBeta.Models.PayloadTooLargeResponseContent">When receiving a 413 status code</exception>
         /// <exception cref="global::I6Example.EchoBeta.Models.UnsupportedMediaTypeResponseContent">When receiving a 415 status code</exception>
@@ -62,7 +62,7 @@ namespace I6Example.EchoBeta.EchoBeta.Transform
             var requestInfo = ToPostRequestInformation(body, requestConfiguration);
             var errorMapping = new Dictionary<string, ParsableFactory<IParsable>>
             {
-                { "400", global::I6Example.EchoBeta.Models.TooManyStepsResponseContent.CreateFromDiscriminatorValue },
+                { "400", global::I6Example.EchoBeta.Models.ValidationErrorResponseContent.CreateFromDiscriminatorValue },
                 { "404", global::I6Example.EchoBeta.Models.NotFoundResponseContent.CreateFromDiscriminatorValue },
                 { "413", global::I6Example.EchoBeta.Models.PayloadTooLargeResponseContent.CreateFromDiscriminatorValue },
                 { "415", global::I6Example.EchoBeta.Models.UnsupportedMediaTypeResponseContent.CreateFromDiscriminatorValue },
@@ -75,7 +75,7 @@ namespace I6Example.EchoBeta.EchoBeta.Transform
             return await RequestAdapter.SendAsync<global::I6Example.EchoBeta.Models.TransformResponseContent>(requestInfo, global::I6Example.EchoBeta.Models.TransformResponseContent.CreateFromDiscriminatorValue, errorMapping, cancellationToken).ConfigureAwait(false);
         }
         /// <summary>
-        /// Apply a pipeline of text transformationsApplies `steps` to `text` in order and returns the result, every step&apos;s output and statistics (`chars_in`, `chars_out`, `steps`). A step is an object with exactly one key: `reverse` (by Unicode scalar value), `case` (`upper`, `lower`, or `title`: first character of each whitespace-separated word uppercased, the rest lowercased), `replace` (every occurrence of `from` by `to`) or `truncate` (keep the first `max_chars` characters).Errors:- `TooManySteps` (400): more than 16 steps (more than 64 are a `ValidationError`).- `EmptyPattern` (422): a `replace` step has an empty `from`; `step_index` names it.- `ResultTooLarge` (422): a step&apos;s result is longer than 10000 characters; `step_index` names it.Steps run in order, so the first failing step decides; `TooManySteps` is checked first.
+        /// Apply a pipeline of text transformationsApplies `steps` to `text` in order and returns the result, every step&apos;s output and statistics (`chars_in`, `chars_out`, `steps`). A step is an object with exactly one key: `reverse` (by Unicode scalar value), `case` (`upper`, `lower`, or `title`: first character of each whitespace-separated word uppercased, the rest lowercased), `replace` (every occurrence of `from` by `to`) or `truncate` (keep the first `max_chars` characters). At most 16 steps; a `replace.from` has 1 to 64 characters.Errors:- `ValidationError` (400): the request breaks a field rule, e.g. more than 16 steps (`field` `steps`) or an empty `replace.from` (`field` `steps[&lt;i&gt;].replace.from`).- `ResultTooLarge` (422): a step&apos;s result is longer than 10000 characters; `step_index` names it. Steps run in order, so the first such step decides.
         /// </summary>
         /// <returns>A <see cref="RequestInformation"/></returns>
         /// <param name="body">A text and the pipeline of steps to apply to it, in order.</param>

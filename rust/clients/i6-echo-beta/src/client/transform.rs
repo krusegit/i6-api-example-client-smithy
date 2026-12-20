@@ -4,7 +4,7 @@ impl super::Client {
     ///
     /// - The fluent builder is configurable:
     ///   - [`text(impl Into<String>)`](crate::operation::transform::builders::TransformFluentBuilder::text) / [`set_text(Option<String>)`](crate::operation::transform::builders::TransformFluentBuilder::set_text):<br>required: **true**<br>Input text, at most 10000 characters.<br>
-    ///   - [`steps(TransformUnion)`](crate::operation::transform::builders::TransformFluentBuilder::steps) / [`set_steps(Option<Vec::<TransformUnion>>)`](crate::operation::transform::builders::TransformFluentBuilder::set_steps):<br>required: **true**<br>Steps applied in order. More than 16 fail with `TooManySteps` (more than 64 are rejected as invalid).<br>
+    ///   - [`steps(TransformUnion)`](crate::operation::transform::builders::TransformFluentBuilder::steps) / [`set_steps(Option<Vec::<TransformUnion>>)`](crate::operation::transform::builders::TransformFluentBuilder::set_steps):<br>required: **true**<br>Steps applied in order, at most 16.<br>
     /// - On success, responds with [`TransformOutput`](crate::operation::transform::TransformOutput) with field(s):
     ///   - [`result(String)`](crate::operation::transform::TransformOutput::result): The text after the last step (the input if there are no steps).
     ///   - [`applied(Vec::<AppliedStep>)`](crate::operation::transform::TransformOutput::applied): Every step with its output, in order.

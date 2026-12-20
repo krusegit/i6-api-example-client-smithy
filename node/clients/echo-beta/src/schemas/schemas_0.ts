@@ -1,8 +1,6 @@
 const _AS = "AppliedStep";
 const _BG = "BadGateway";
-const _BR = "BadRequest";
 const _C = "Case";
-const _EP = "EmptyPattern";
 const _GT = "GatewayTimeout";
 const _I = "Info";
 const _IE = "InternalError";
@@ -20,7 +18,6 @@ const _SU = "ServiceUnavailable";
 const _T = "Truncate";
 const _TI = "TransformInput";
 const _TISL = "TransformInputStepsList";
-const _TMS = "TooManySteps";
 const _TO = "TransformOutput";
 const _TOAL = "TransformOutputAppliedList";
 const _TU = "TransformUnion";
@@ -40,7 +37,6 @@ const _hE = "httpError";
 const _i = "instance";
 const _k = "kind";
 const _m = "message";
-const _ma = "max";
 const _mc = "max_chars";
 const _n = "name";
 const _o = "output";
@@ -81,15 +77,12 @@ import type {
 import { EchoBetaServiceException } from "../models/EchoBetaServiceException";
 import {
   BadGateway,
-  BadRequest,
-  EmptyPattern,
   GatewayTimeout,
   InternalError,
   NotFound,
   PayloadTooLarge,
   ResultTooLarge,
   ServiceUnavailable,
-  TooManySteps,
   UnsupportedMediaType,
   ValidationError,
 } from "../models/errors";
@@ -106,12 +99,6 @@ export var BadGateway$: StaticErrorSchema = [-3, n0, _BG,
   [0, 0], 2
 ];
 n0_registry.registerError(BadGateway$, BadGateway);
-export var BadRequest$: StaticErrorSchema = [-3, n0, _BR,
-  { [_e]: _cl, [_hE]: 400 },
-  [_c, _m],
-  [0, 0], 2
-];
-n0_registry.registerError(BadRequest$, BadRequest);
 export var GatewayTimeout$: StaticErrorSchema = [-3, n0, _GT,
   { [_e]: _s, [_hE]: 504 },
   [_c, _m],
@@ -154,24 +141,12 @@ export var ValidationError$: StaticErrorSchema = [-3, n0, _VE,
   [0, 0, 0, 0], 4
 ];
 n0_registry.registerError(ValidationError$, ValidationError);
-export var EmptyPattern$: StaticErrorSchema = [-3, n1, _EP,
-  { [_e]: _cl, [_hE]: 422 },
-  [_c, _m, _si],
-  [0, 0, 1], 3
-];
-n1_registry.registerError(EmptyPattern$, EmptyPattern);
 export var ResultTooLarge$: StaticErrorSchema = [-3, n1, _RTL,
   { [_e]: _cl, [_hE]: 422 },
   [_c, _m, _si, _mc],
   [0, 0, 1, 1], 4
 ];
 n1_registry.registerError(ResultTooLarge$, ResultTooLarge);
-export var TooManySteps$: StaticErrorSchema = [-3, n1, _TMS,
-  { [_e]: _cl, [_hE]: 400 },
-  [_c, _m, _ma],
-  [0, 0, 1], 3
-];
-n1_registry.registerError(TooManySteps$, TooManySteps);
 /**
  * TypeRegistry instances containing modeled errors.
  * @internal

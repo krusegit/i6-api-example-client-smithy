@@ -12,9 +12,11 @@ use i6_echo_alpha::config::interceptors::BeforeTransmitInterceptorContextRef;
 use i6_echo_alpha::config::retry::RetryConfig;
 use i6_echo_alpha::config::timeout::TimeoutConfig;
 use i6_echo_alpha::config::{BehaviorVersion, ConfigBag, Intercept, RuntimeComponents};
-use i6_echo_alpha::error::BoxError;
+use i6_echo_alpha::error::{BoxError, ProvideErrorMetadata};
 use i6_echo_alpha::operation::echo::EchoError;
+use i6_echo_alpha::operation::info::InfoError;
 use i6_echo_alpha::types::EchoStyle;
+use i6_echo_alpha::types::error::ValidationError;
 use i6_echo_beta::operation::transform::TransformError;
 use i6_echo_beta::types::{Case, CaseStyle, Replace, ReverseStruct, TransformUnion, Truncate};
 
@@ -153,7 +155,8 @@ async fn main() -> Result<(), Box<dyn Error>> {
     assert_eq!(reply.stats()["chars_out"], 8);
     assert_eq!(reply.stats()["steps"], 4);
 
-    // 3. Typed errors: each one arrives as a variant of the operation's generated error enum.
+    // 3. Typed errors: each one arrives as a variant of the operation's generated error enum,
+    // picked by the error code on the wire (one error type per status per operation).
     let err = alpha
         .echo()
         .message("top Secret plan")
@@ -181,6 +184,7 @@ async fn main() -> Result<(), Box<dyn Error>> {
         .send()
         .await
         .expect_err("accepted");
+    let total = started.elapsed().as_millis();
     let sent: Vec<u128> = attempts
         .0
         .lock()
@@ -190,64 +194,103 @@ async fn main() -> Result<(), Box<dyn Error>> {
         .collect();
     match err.into_service_error() {
         EchoError::QuotaExceeded(e) => {
-            println!("QuotaExceeded: retry_after_ms={}", e.retry_after_ms());
-            println!("  {} attempts, sent at {sent:?} ms", sent.len());
-            assert_eq!(e.retry_after_ms(), 1000);
-            assert_eq!(sent.len(), 3);
+            let (wait, n) = (e.retry_after_ms(), sent.len());
+            println!("QuotaExceeded: retry_after_ms={wait}");
+            println!("  {n} attempts, sent at {sent:?} ms, gave up after {total} ms");
+            assert_eq!(wait, 1000);
+            assert_eq!(n, 3);
         }
         other => panic!("expected QuotaExceeded, got {other:?}"),
     }
 
-    // repeat: 0 breaks @range(min: 1). The client doesn't check constraints; the server does.
+    // The client checks no constraints; the server does, and answers ValidationError
+    // with the offending `field` and the `reason`.
     let err = alpha
         .echo()
         .message("hello i6")
-        .repeat(0)
+        .repeat(0) // @range(min: 1)
         .send()
         .await
         .expect_err("accepted");
     match err.into_service_error() {
         EchoError::ValidationError(e) => {
-            println!(
-                "ValidationError: field={:?} reason={:?}",
-                e.field(),
-                e.reason()
-            );
-            assert_eq!(e.field(), "repeat");
+            let (field, reason) = (e.field(), e.reason());
+            println!("ValidationError: field={field:?} reason={reason:?}");
+            assert_eq!((field, reason), ("repeat", "must be at least 1, got 0"));
         }
         other => panic!("expected ValidationError, got {other:?}"),
     }
 
+    // More than 16 steps (@length), and an empty `from` (@length(min: 1)) in step 1.
     let reverse = TransformUnion::Reverse(ReverseStruct::builder().build());
-    let err = beta
-        .transform()
-        .text("abc")
-        .set_steps(Some(vec![reverse; 17]))
-        .send()
-        .await
-        .expect_err("accepted");
-    match err.into_service_error() {
-        TransformError::TooManySteps(e) => {
-            println!("TooManySteps: max={}", e.max());
-            assert_eq!(e.max(), 16);
+    let empty = TransformUnion::Replace(Replace::builder().from("").to("x").build()?);
+    let invalid_steps = [
+        (
+            vec![reverse.clone(); 17],
+            "steps",
+            "must have at most 16 items",
+        ),
+        (
+            vec![reverse, empty],
+            "steps[1].replace.from",
+            "must be at least 1 characters long",
+        ),
+    ];
+    for (steps, expected_field, expected_reason) in invalid_steps {
+        let call = beta.transform().text("abc").set_steps(Some(steps));
+        let err = call.send().await.expect_err("accepted");
+        match err.into_service_error() {
+            TransformError::ValidationError(e) => {
+                let (field, reason) = (e.field(), e.reason());
+                println!("ValidationError: field={field:?} reason={reason:?}");
+                assert_eq!((field, reason), (expected_field, expected_reason));
+            }
+            other => panic!("expected ValidationError, got {other:?}"),
         }
-        other => panic!("expected TooManySteps, got {other:?}"),
     }
 
-    let empty = Replace::builder().from("").to("x").build()?;
+    // Each step multiplies the text by 64; the second one would pass the 10000-character limit.
+    let x_to_y = Replace::builder().from("x").to("y".repeat(64)).build()?;
+    let y_to_z = Replace::builder().from("y").to("z".repeat(64)).build()?;
     let err = beta
         .transform()
-        .text("abc")
-        .steps(TransformUnion::Replace(empty))
+        .text("xxxxxxxxxx")
+        .steps(TransformUnion::Replace(x_to_y))
+        .steps(TransformUnion::Replace(y_to_z))
         .send()
         .await
         .expect_err("accepted");
     match err.into_service_error() {
-        TransformError::EmptyPattern(e) => {
-            println!("EmptyPattern: step_index={}", e.step_index());
-            assert_eq!(e.step_index(), 0);
+        TransformError::ResultTooLarge(e) => {
+            let (step, max) = (e.step_index(), e.max_chars());
+            println!("ResultTooLarge: step_index={step} max_chars={max}");
+            assert_eq!((step, max), (1, 10000));
         }
-        other => panic!("expected EmptyPattern, got {other:?}"),
+        other => panic!("expected ResultTooLarge, got {other:?}"),
+    }
+
+    // 4. An error the operation doesn't model. smithy-rs drops one trailing `/` from the
+    // endpoint, but not two: with `<base>//` the client sends `GET //echo-alpha/info`, and the
+    // platform rejects the empty path segment with a 400 ValidationError. `Info` declares no 400,
+    // so it arrives as the enum's catch-all (`Unhandled`, deprecated to match on by name). The
+    // wire code and message stay in its metadata, and its source is the decoded ValidationError.
+    let url = format!("{base_url}//");
+    let config = alpha.config().to_builder().endpoint_url(url);
+    let typo = i6_echo_alpha::Client::from_conf(config.build());
+    let err = typo.info().send().await.expect_err("accepted");
+    match err.into_service_error() {
+        modeled @ (InfoError::NotFound(_) | InfoError::InternalError(_)) => {
+            panic!("expected an unmodeled error, got {modeled:?}")
+        }
+        unmodeled => {
+            let (code, message) = (unmodeled.code(), unmodeled.message());
+            let source = unmodeled.source().expect("the decoded error");
+            let typed: &ValidationError = source.downcast_ref().expect("a ValidationError");
+            let field = typed.field();
+            println!("{unmodeled}: code={code:?} message={message:?} field={field:?}");
+            assert_eq!(code, Some("ValidationError"));
+            assert_eq!(typed.reason(), "empty path segment");
+        }
     }
 
     println!("All checks passed.");

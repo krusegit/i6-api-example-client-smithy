@@ -27,29 +27,6 @@ export class BadGateway extends __BaseException {
 }
 
 /**
- * The request is malformed: the body is not valid JSON, or the target is invalid.
- * @public
- */
-export class BadRequest extends __BaseException {
-  public static readonly shapeId: string = "i6#BadRequest";
-  readonly name = "BadRequest" as const;
-  readonly $fault = "client" as const;
-  code: string;
-  /**
-   * @internal
-   */
-  constructor(opts: __ExceptionOptionType<BadRequest, __BaseException>) {
-    super({
-      name: "BadRequest",
-      $fault: "client",
-      ...opts,
-    });
-    Object.setPrototypeOf(this, BadRequest.prototype);
-    this.code = opts.code;
-  }
-}
-
-/**
  * The API did not answer in time.
  * @public
  */
@@ -189,9 +166,13 @@ export class UnsupportedMediaType extends __BaseException {
 }
 
 /**
- * The request body is valid JSON but violates the operation's types or
- * constraints: a wrong type, a missing or unknown field, an unknown enum
- * value or union variant, or a violated field rule.
+ * The request is invalid.
+ *
+ * The body is not JSON or does not decode as the operation's request
+ * type (a wrong type, a missing or unknown field, an unknown enum value
+ * or union variant, a violated field rule), the API rejects a value, or
+ * the request as a whole is refused (a malformed target or HTTP/1.1
+ * request, cleartext where TLS is required).
  * @public
  */
 export class ValidationError extends __BaseException {
@@ -200,7 +181,8 @@ export class ValidationError extends __BaseException {
   readonly $fault = "client" as const;
   code: string;
   /**
-   * Path of the offending value (`items[2].name`; empty for the whole body).
+   * Path of the offending body value (`items[2].name`); empty for the
+   * body as a whole (malformed JSON) or the request itself.
    * @public
    */
   field: string;
@@ -256,43 +238,6 @@ export class ForbiddenWord extends __BaseException {
     Object.setPrototypeOf(this, ForbiddenWord.prototype);
     this.code = opts.code;
     this.word = opts.word;
-  }
-}
-
-/**
- * The output would be longer than 100000 characters.
- * @public
- */
-export class OutputTooLarge extends __BaseException {
-  public static readonly shapeId: string = "i6.echo_alpha#OutputTooLarge";
-  readonly name = "OutputTooLarge" as const;
-  readonly $fault = "client" as const;
-  code: string;
-  /**
-   * The output limit in characters (100000).
-   * @public
-   */
-  max_chars: number;
-
-  /**
-   * Characters the output would have: styled message characters times `repeat`.
-   * @public
-   */
-  requested_chars: number;
-
-  /**
-   * @internal
-   */
-  constructor(opts: __ExceptionOptionType<OutputTooLarge, __BaseException>) {
-    super({
-      name: "OutputTooLarge",
-      $fault: "client",
-      ...opts,
-    });
-    Object.setPrototypeOf(this, OutputTooLarge.prototype);
-    this.code = opts.code;
-    this.max_chars = opts.max_chars;
-    this.requested_chars = opts.requested_chars;
   }
 }
 

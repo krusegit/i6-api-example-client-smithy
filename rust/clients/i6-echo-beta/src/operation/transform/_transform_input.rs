@@ -6,7 +6,7 @@
 pub struct TransformInput {
     /// Input text, at most 10000 characters.
     pub text: ::std::option::Option<::std::string::String>,
-    /// Steps applied in order. More than 16 fail with `TooManySteps` (more than 64 are rejected as invalid).
+    /// Steps applied in order, at most 16.
     pub steps: ::std::option::Option<::std::vec::Vec<crate::types::TransformUnion>>,
 }
 impl TransformInput {
@@ -14,7 +14,7 @@ impl TransformInput {
     pub fn text(&self) -> ::std::option::Option<&str> {
         self.text.as_deref()
     }
-    /// Steps applied in order. More than 16 fail with `TooManySteps` (more than 64 are rejected as invalid).
+    /// Steps applied in order, at most 16.
     ///
     /// If no value was sent for this field, a default will be set. If you want to determine if no value was sent, use `.steps.is_none()`.
     pub fn steps(&self) -> &[crate::types::TransformUnion] {
@@ -55,19 +55,19 @@ impl TransformInputBuilder {
     ///
     /// To override the contents of this collection use [`set_steps`](Self::set_steps).
     ///
-    /// Steps applied in order. More than 16 fail with `TooManySteps` (more than 64 are rejected as invalid).
+    /// Steps applied in order, at most 16.
     pub fn steps(mut self, input: crate::types::TransformUnion) -> Self {
         let mut v = self.steps.unwrap_or_default();
         v.push(input);
         self.steps = ::std::option::Option::Some(v);
         self
     }
-    /// Steps applied in order. More than 16 fail with `TooManySteps` (more than 64 are rejected as invalid).
+    /// Steps applied in order, at most 16.
     pub fn set_steps(mut self, input: ::std::option::Option<::std::vec::Vec<crate::types::TransformUnion>>) -> Self {
         self.steps = input;
         self
     }
-    /// Steps applied in order. More than 16 fail with `TooManySteps` (more than 64 are rejected as invalid).
+    /// Steps applied in order, at most 16.
     pub fn get_steps(&self) -> &::std::option::Option<::std::vec::Vec<crate::types::TransformUnion>> {
         &self.steps
     }

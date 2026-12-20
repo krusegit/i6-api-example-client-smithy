@@ -21,7 +21,6 @@ _registry = ModelRegistry(
     renames={},
     index={
         "BadGateway": "BAD_GATEWAY",
-        "BadRequest": "BAD_REQUEST",
         "GatewayTimeout": "GATEWAY_TIMEOUT",
         "InternalError": "INTERNAL_ERROR",
         "NotFound": "NOT_FOUND",
@@ -35,13 +34,11 @@ _registry = ModelRegistry(
         "ForbiddenWord": "FORBIDDEN_WORD",
         "InfoInput": "INFO_INPUT",
         "InfoOutput": "INFO_OUTPUT",
-        "OutputTooLarge": "OUTPUT_TOO_LARGE",
         "QuotaExceeded": "QUOTA_EXCEEDED",
     },
     shape_names=frozenset(
         {
             "BadGateway",
-            "BadRequest",
             "EchoInput",
             "EchoOutput",
             "EchoStyle",
@@ -51,7 +48,6 @@ _registry = ModelRegistry(
             "InfoOutput",
             "InternalError",
             "NotFound",
-            "OutputTooLarge",
             "PayloadTooLarge",
             "QuotaExceeded",
             "ServiceUnavailable",
@@ -92,7 +88,6 @@ _operation_data["ECHO"] = (
     "ECHO",
     (
         "i6#ValidationError",
-        "i6#BadRequest",
         "i6#NotFound",
         "i6#PayloadTooLarge",
         "i6#UnsupportedMediaType",
@@ -101,7 +96,6 @@ _operation_data["ECHO"] = (
         "i6#ServiceUnavailable",
         "i6#GatewayTimeout",
         "i6.echo_alpha#ForbiddenWord",
-        "i6.echo_alpha#OutputTooLarge",
         "i6.echo_alpha#QuotaExceeded",
     ),
     ("smithy.api#noAuth",),

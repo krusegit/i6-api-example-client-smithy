@@ -20,7 +20,7 @@ SSL_CERT_FILE=/path/to/ca.pem uv run fetch_model.py https://localhost:8443
 ```
 
 Against `https://localhost:8443` and `http://127.0.0.1:8443` it writes the
-same 24614 bytes that are committed, so `git diff model/` stays empty.
+same 22207 bytes that are committed, so `git diff model/` stays empty.
 
 `generate.py` needs Java (any version that runs Gradle 9.9.4) and network access
 on its first run. It does three things:
@@ -55,4 +55,4 @@ by `uv.lock` and put first on the generator's `PATH`:
   a `python3.cmd` shim in `build/bin/` stands in for `python3`.
   `RUFF_NO_CACHE=true` keeps ruff's cache out of the output.
 
-Running it twice gives the same tree: sha256 `d9d5a98c…49532bd` for the current model.
+Running it twice gives the same tree: sha256 `694a6280…a08575f` for the current model.

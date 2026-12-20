@@ -9,10 +9,10 @@ using System;
 namespace I6Example.EchoBeta.Models
 {
     /// <summary>
-    /// The pipeline has more than 16 steps.
+    /// The request is invalid.The body is not JSON or does not decode as the operation&apos;s requesttype (a wrong type, a missing or unknown field, an unknown enum valueor union variant, a violated field rule), the API rejects a value, orthe request as a whole is refused (a malformed target or HTTP/1.1request, cleartext where TLS is required).
     /// </summary>
     [global::System.CodeDom.Compiler.GeneratedCode("Kiota", "1.0.0")]
-    public partial class TooManyStepsResponseContent : ApiException, IAdditionalDataHolder, IParsable
+    public partial class ValidationErrorResponseContent : ApiException, IAdditionalDataHolder, IParsable
     {
         /// <summary>Stores additional data not described in the OpenAPI description found when deserializing. Can be used for serialization as well.</summary>
         public IDictionary<string, object> AdditionalData { get; set; }
@@ -24,8 +24,14 @@ namespace I6Example.EchoBeta.Models
 #else
         public string Code { get; set; }
 #endif
-        /// <summary>The most steps allowed (16).</summary>
-        public long? Max { get; set; }
+        /// <summary>Path of the offending body value (`items[2].name`); empty for thebody as a whole (malformed JSON) or the request itself.</summary>
+#if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
+#nullable enable
+        public string? Field { get; set; }
+#nullable restore
+#else
+        public string Field { get; set; }
+#endif
         /// <summary>The primary error message.</summary>
         public override string Message { get => MessageEscaped ?? string.Empty; }
         /// <summary>Human-readable message.</summary>
@@ -36,22 +42,30 @@ namespace I6Example.EchoBeta.Models
 #else
         public string MessageEscaped { get; set; }
 #endif
+        /// <summary>What is wrong with it.</summary>
+#if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
+#nullable enable
+        public string? Reason { get; set; }
+#nullable restore
+#else
+        public string Reason { get; set; }
+#endif
         /// <summary>
-        /// Instantiates a new <see cref="global::I6Example.EchoBeta.Models.TooManyStepsResponseContent"/> and sets the default values.
+        /// Instantiates a new <see cref="global::I6Example.EchoBeta.Models.ValidationErrorResponseContent"/> and sets the default values.
         /// </summary>
-        public TooManyStepsResponseContent()
+        public ValidationErrorResponseContent()
         {
             AdditionalData = new Dictionary<string, object>();
         }
         /// <summary>
         /// Creates a new instance of the appropriate class based on discriminator value
         /// </summary>
-        /// <returns>A <see cref="global::I6Example.EchoBeta.Models.TooManyStepsResponseContent"/></returns>
+        /// <returns>A <see cref="global::I6Example.EchoBeta.Models.ValidationErrorResponseContent"/></returns>
         /// <param name="parseNode">The parse node to use to read the discriminator value and create the object</param>
-        public static global::I6Example.EchoBeta.Models.TooManyStepsResponseContent CreateFromDiscriminatorValue(IParseNode parseNode)
+        public static global::I6Example.EchoBeta.Models.ValidationErrorResponseContent CreateFromDiscriminatorValue(IParseNode parseNode)
         {
             if(ReferenceEquals(parseNode, null)) throw new ArgumentNullException(nameof(parseNode));
-            return new global::I6Example.EchoBeta.Models.TooManyStepsResponseContent();
+            return new global::I6Example.EchoBeta.Models.ValidationErrorResponseContent();
         }
         /// <summary>
         /// The deserialization information for the current model
@@ -62,8 +76,9 @@ namespace I6Example.EchoBeta.Models
             return new Dictionary<string, Action<IParseNode>>
             {
                 { "code", n => { Code = n.GetStringValue(); } },
-                { "max", n => { Max = n.GetLongValue(); } },
+                { "field", n => { Field = n.GetStringValue(); } },
                 { "message", n => { MessageEscaped = n.GetStringValue(); } },
+                { "reason", n => { Reason = n.GetStringValue(); } },
             };
         }
         /// <summary>
@@ -74,8 +89,9 @@ namespace I6Example.EchoBeta.Models
         {
             if(ReferenceEquals(writer, null)) throw new ArgumentNullException(nameof(writer));
             writer.WriteStringValue("code", Code);
-            writer.WriteLongValue("max", Max);
+            writer.WriteStringValue("field", Field);
             writer.WriteStringValue("message", MessageEscaped);
+            writer.WriteStringValue("reason", Reason);
             writer.WriteAdditionalData(AdditionalData);
         }
     }

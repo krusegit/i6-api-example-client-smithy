@@ -22,7 +22,7 @@ impl crate::operation::transform::builders::TransformInputBuilder {
 }
 /// Fluent builder constructing a request to `Transform`.
 ///
-/// Apply a pipeline of text transformations Applies `steps` to `text` in order and returns the result, every step's output and statistics (`chars_in`, `chars_out`, `steps`). A step is an object with exactly one key: `reverse` (by Unicode scalar value), `case` (`upper`, `lower`, or `title`: first character of each whitespace-separated word uppercased, the rest lowercased), `replace` (every occurrence of `from` by `to`) or `truncate` (keep the first `max_chars` characters). Errors: - `TooManySteps` (400): more than 16 steps (more than 64 are a `ValidationError`). - `EmptyPattern` (422): a `replace` step has an empty `from`; `step_index` names it. - `ResultTooLarge` (422): a step's result is longer than 10000 characters; `step_index` names it. Steps run in order, so the first failing step decides; `TooManySteps` is checked first.
+/// Apply a pipeline of text transformations Applies `steps` to `text` in order and returns the result, every step's output and statistics (`chars_in`, `chars_out`, `steps`). A step is an object with exactly one key: `reverse` (by Unicode scalar value), `case` (`upper`, `lower`, or `title`: first character of each whitespace-separated word uppercased, the rest lowercased), `replace` (every occurrence of `from` by `to`) or `truncate` (keep the first `max_chars` characters). At most 16 steps; a `replace.from` has 1 to 64 characters. Errors: - `ValidationError` (400): the request breaks a field rule, e.g. more than 16 steps (`field` `steps`) or an empty `replace.from` (`field` `steps\[\].replace.from`). - `ResultTooLarge` (422): a step's result is longer than 10000 characters; `step_index` names it. Steps run in order, so the first such step decides.
 #[derive(::std::clone::Clone, ::std::fmt::Debug)]
 pub struct TransformFluentBuilder {
     handle: ::std::sync::Arc<crate::client::Handle>,
@@ -122,17 +122,17 @@ impl TransformFluentBuilder {
     ///
     /// To override the contents of this collection use [`set_steps`](Self::set_steps).
     ///
-    /// Steps applied in order. More than 16 fail with `TooManySteps` (more than 64 are rejected as invalid).
+    /// Steps applied in order, at most 16.
     pub fn steps(mut self, input: crate::types::TransformUnion) -> Self {
         self.inner = self.inner.steps(input);
         self
     }
-    /// Steps applied in order. More than 16 fail with `TooManySteps` (more than 64 are rejected as invalid).
+    /// Steps applied in order, at most 16.
     pub fn set_steps(mut self, input: ::std::option::Option<::std::vec::Vec<crate::types::TransformUnion>>) -> Self {
         self.inner = self.inner.set_steps(input);
         self
     }
-    /// Steps applied in order. More than 16 fail with `TooManySteps` (more than 64 are rejected as invalid).
+    /// Steps applied in order, at most 16.
     pub fn get_steps(&self) -> &::std::option::Option<::std::vec::Vec<crate::types::TransformUnion>> {
         self.inner.get_steps()
     }

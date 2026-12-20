@@ -13,11 +13,10 @@ _sE = "smithy.api#httpError"
 _c = "code"
 _sm = "smithy.api#required"
 _m = "message"
-_BR = "BadRequest"
-_cl = "client"
 _GT = "GatewayTimeout"
 _IE = "InternalError"
 _NF = "NotFound"
+_cl = "client"
 _PTL = "PayloadTooLarge"
 _SU = "ServiceUnavailable"
 _smi = "smithy.api#retryable"
@@ -46,9 +45,6 @@ _sb = "served_by"
 _i = "instance"
 _FW = "ForbiddenWord"
 _wo = "word"
-_OTL = "OutputTooLarge"
-_mc = "max_chars"
-_rc = "requested_chars"
 _QE = "QuotaExceeded"
 _ram = "retry_after_ms"
 _E = "Echo"
@@ -67,15 +63,6 @@ BAD_GATEWAY: StaticSchema = (
     n0,
     _BG,
     {_s: _se, _sE: 502},
-    (_c, _m),
-    ((3, 1), (3, 1)),
-)
-
-BAD_REQUEST: StaticSchema = (
-    18,
-    n0,
-    _BR,
-    {_s: _cl, _sE: 400},
     (_c, _m),
     ((3, 1), (3, 1)),
 )
@@ -172,15 +159,6 @@ FORBIDDEN_WORD: StaticSchema = (
     ((3, 1), (3, 1), (3, 1)),
 )
 
-OUTPUT_TOO_LARGE: StaticSchema = (
-    18,
-    n1,
-    _OTL,
-    {_s: _cl, _sE: 422},
-    (_c, _m, _mc, _rc),
-    ((3, 1), (3, 1), (8, 1), (8, 1)),
-)
-
 QUOTA_EXCEEDED: StaticSchema = (
     18,
     n1,
@@ -203,7 +181,6 @@ ECHO: StaticOperationSchema = (
     ECHO_OUTPUT,
     (
         VALIDATION_ERROR,
-        BAD_REQUEST,
         NOT_FOUND,
         PAYLOAD_TOO_LARGE,
         UNSUPPORTED_MEDIA_TYPE,
@@ -212,7 +189,6 @@ ECHO: StaticOperationSchema = (
         SERVICE_UNAVAILABLE,
         GATEWAY_TIMEOUT,
         FORBIDDEN_WORD,
-        OUTPUT_TOO_LARGE,
         QUOTA_EXCEEDED,
     ),
 )

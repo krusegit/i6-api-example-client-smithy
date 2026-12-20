@@ -143,17 +143,17 @@ class AsyncEchoBeta(AsyncHttpClient[AsyncConfig]):
         (`upper`, `lower`, or `title`: first character of each
         whitespace-separated word uppercased, the rest lowercased), `replace`
         (every occurrence of `from` by `to`) or `truncate` (keep the first
-        `max_chars` characters).
+        `max_chars` characters). At most 16 steps; a `replace.from` has 1 to 64
+        characters.
 
         Errors:
 
-        - `TooManySteps` (400): more than 16 steps (more than 64 are a
-          `ValidationError`).
-        - `EmptyPattern` (422): a `replace` step has an empty `from`;
-          `step_index` names it.
+        - `ValidationError` (400): the request breaks a field rule, e.g. more
+          than 16 steps (`field` `steps`) or an empty `replace.from` (`field`
+          `steps[<i>].replace.from`).
         - `ResultTooLarge` (422): a step's result is longer than 10000
           characters; `step_index` names it. Steps run in order, so the first
-          failing step decides; `TooManySteps` is checked first.
+          such step decides.
 
         Args:
             plugins:

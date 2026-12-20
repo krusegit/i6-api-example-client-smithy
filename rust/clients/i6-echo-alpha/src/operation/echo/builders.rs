@@ -22,7 +22,7 @@ impl crate::operation::echo::builders::EchoInputBuilder {
 }
 /// Fluent builder constructing a request to `Echo`.
 ///
-/// Echo a message Returns `message` transformed by `style` (`plain`: unchanged, `shout`: uppercase, `whisper`: lowercase) and then concatenated `repeat` times (no separator). Errors, checked in this order: - `QuotaExceeded` (429, retryable): `message` is exactly `trigger:quota`; `retry_after_ms` is 1000, also sent as the header `Retry-After: 1` (seconds). - `ForbiddenWord` (422): a word of `message` (split on non-alphanumeric characters, compared case-insensitively) is `forbidden`, `secret` or `classified`; `word` is that entry. - `OutputTooLarge` (422): the output would be longer than 100000 characters (`requested_chars` = characters of the styled message times `repeat`).
+/// Echo a message Returns `message` transformed by `style` (`plain`: unchanged, `shout`: uppercase, `whisper`: lowercase) and then concatenated `repeat` times (no separator). Errors, checked in this order: - `QuotaExceeded` (429, retryable): `message` is exactly `trigger:quota`; `retry_after_ms` is 1000, also sent as the header `Retry-After: 1` (seconds). - `ForbiddenWord` (422): a word of `message` (split on non-alphanumeric characters, compared case-insensitively) is `forbidden`, `secret` or `classified`; `word` is that entry. - `ValidationError` (400) with `field` `repeat`: the output (characters of the styled message times `repeat`) would be longer than 100000 characters; `reason` states both numbers.
 #[derive(::std::clone::Clone, ::std::fmt::Debug)]
 pub struct EchoFluentBuilder {
     handle: ::std::sync::Arc<crate::client::Handle>,
@@ -110,17 +110,17 @@ impl EchoFluentBuilder {
     pub fn get_message(&self) -> &::std::option::Option<::std::string::String> {
         self.inner.get_message()
     }
-    /// How many times to repeat the message. The output must not exceed 100000 characters (`OutputTooLarge`).
+    /// How many times to repeat the message. The output must not exceed 100000 characters (otherwise a `ValidationError` at `repeat`).
     pub fn repeat(mut self, input: i32) -> Self {
         self.inner = self.inner.repeat(input);
         self
     }
-    /// How many times to repeat the message. The output must not exceed 100000 characters (`OutputTooLarge`).
+    /// How many times to repeat the message. The output must not exceed 100000 characters (otherwise a `ValidationError` at `repeat`).
     pub fn set_repeat(mut self, input: ::std::option::Option<i32>) -> Self {
         self.inner = self.inner.set_repeat(input);
         self
     }
-    /// How many times to repeat the message. The output must not exceed 100000 characters (`OutputTooLarge`).
+    /// How many times to repeat the message. The output must not exceed 100000 characters (otherwise a `ValidationError` at `repeat`).
     pub fn get_repeat(&self) -> &::std::option::Option<i32> {
         self.inner.get_repeat()
     }

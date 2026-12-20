@@ -100,11 +100,11 @@
                         }
                     },
                     "400": {
-                        "description": "BadRequest 400 response",
+                        "description": "ValidationError 400 response",
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/BadRequestResponseContent"
+                                    "$ref": "#/components/schemas/ValidationErrorResponseContent"
                                 }
                             }
                         }
@@ -184,7 +184,7 @@
         },
         "/echo-beta/transform": {
             "post": {
-                "description": "Apply a pipeline of text transformations\n\nApplies `steps` to `text` in order and returns the result, every step's output and statistics (`chars_in`, `chars_out`, `steps`). A step is an object with exactly one key: `reverse` (by Unicode scalar value), `case` (`upper`, `lower`, or `title`: first character of each whitespace-separated word uppercased, the rest lowercased), `replace` (every occurrence of `from` by `to`) or `truncate` (keep the first `max_chars` characters).\n\nErrors:\n- `TooManySteps` (400): more than 16 steps (more than 64 are a `ValidationError`).\n- `EmptyPattern` (422): a `replace` step has an empty `from`; `step_index` names it.\n- `ResultTooLarge` (422): a step's result is longer than 10000 characters; `step_index` names it.\nSteps run in order, so the first failing step decides; `TooManySteps` is checked first.",
+                "description": "Apply a pipeline of text transformations\n\nApplies `steps` to `text` in order and returns the result, every step's output and statistics (`chars_in`, `chars_out`, `steps`). A step is an object with exactly one key: `reverse` (by Unicode scalar value), `case` (`upper`, `lower`, or `title`: first character of each whitespace-separated word uppercased, the rest lowercased), `replace` (every occurrence of `from` by `to`) or `truncate` (keep the first `max_chars` characters). At most 16 steps; a `replace.from` has 1 to 64 characters.\n\nErrors:\n- `ValidationError` (400): the request breaks a field rule, e.g. more than 16 steps (`field` `steps`) or an empty `replace.from` (`field` `steps[<i>].replace.from`).\n- `ResultTooLarge` (422): a step's result is longer than 10000 characters; `step_index` names it. Steps run in order, so the first such step decides.",
                 "operationId": "Transform",
                 "requestBody": {
                     "content": {
@@ -208,11 +208,11 @@
                         }
                     },
                     "400": {
-                        "description": "TooManySteps 400 response",
+                        "description": "ValidationError 400 response",
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/TooManyStepsResponseContent"
+                                    "$ref": "#/components/schemas/ValidationErrorResponseContent"
                                 }
                             }
                         }
@@ -335,23 +335,6 @@
             "BadGatewayResponseContent": {
                 "type": "object",
                 "description": "The proxy could not reach the API or got an invalid response from it.",
-                "properties": {
-                    "code": {
-                        "type": "string"
-                    },
-                    "message": {
-                        "type": "string",
-                        "description": "Human-readable message."
-                    }
-                },
-                "required": [
-                    "code",
-                    "message"
-                ]
-            },
-            "BadRequestResponseContent": {
-                "type": "object",
-                "description": "The request is malformed: the body is not valid JSON, or the target is invalid.",
                 "properties": {
                     "code": {
                         "type": "string"
@@ -492,7 +475,8 @@
                     "from": {
                         "type": "string",
                         "maxLength": 64,
-                        "description": "The pattern, 1 to 64 characters (empty fails with `EmptyPattern`)."
+                        "minLength": 1,
+                        "description": "The pattern, 1 to 64 characters."
                     },
                     "to": {
                         "type": "string",
@@ -635,31 +619,6 @@
                     "truncate"
                 ]
             },
-            "TooManyStepsResponseContent": {
-                "type": "object",
-                "description": "The pipeline has more than 16 steps.",
-                "properties": {
-                    "code": {
-                        "type": "string"
-                    },
-                    "message": {
-                        "type": "string",
-                        "description": "Human-readable message."
-                    },
-                    "max": {
-                        "type": "integer",
-                        "maximum": 4294967295,
-                        "minimum": 0,
-                        "description": "The most steps allowed (16).",
-                        "format": "int64"
-                    }
-                },
-                "required": [
-                    "code",
-                    "max",
-                    "message"
-                ]
-            },
             "TransformOutputStatsMap": {
                 "type": "object",
                 "additionalProperties": {
@@ -682,8 +641,8 @@
                         "items": {
                             "$ref": "#/components/schemas/TransformUnion"
                         },
-                        "maxItems": 64,
-                        "description": "Steps applied in order. More than 16 fail with `TooManySteps`\n(more than 64 are rejected as invalid)."
+                        "maxItems": 16,
+                        "description": "Steps applied in order, at most 16."
                     }
                 },
                 "required": [
@@ -775,6 +734,33 @@
                 "required": [
                     "code",
                     "message"
+                ]
+            },
+            "ValidationErrorResponseContent": {
+                "type": "object",
+                "description": "The request is invalid.\n\nThe body is not JSON or does not decode as the operation's request\ntype (a wrong type, a missing or unknown field, an unknown enum value\nor union variant, a violated field rule), the API rejects a value, or\nthe request as a whole is refused (a malformed target or HTTP/1.1\nrequest, cleartext where TLS is required).",
+                "properties": {
+                    "code": {
+                        "type": "string"
+                    },
+                    "message": {
+                        "type": "string",
+                        "description": "Human-readable message."
+                    },
+                    "field": {
+                        "type": "string",
+                        "description": "Path of the offending body value (`items[2].name`); empty for the\nbody as a whole (malformed JSON) or the request itself."
+                    },
+                    "reason": {
+                        "type": "string",
+                        "description": "What is wrong with it."
+                    }
+                },
+                "required": [
+                    "code",
+                    "field",
+                    "message",
+                    "reason"
                 ]
             }
         }

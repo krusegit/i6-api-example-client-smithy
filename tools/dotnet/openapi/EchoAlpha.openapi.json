@@ -8,7 +8,7 @@
     "paths": {
         "/echo-alpha/echo": {
             "post": {
-                "description": "Echo a message\n\nReturns `message` transformed by `style` (`plain`: unchanged, `shout`: uppercase, `whisper`: lowercase) and then concatenated `repeat` times (no separator).\n\nErrors, checked in this order:\n- `QuotaExceeded` (429, retryable): `message` is exactly `trigger:quota`; `retry_after_ms` is 1000, also sent as the header `Retry-After: 1` (seconds).\n- `ForbiddenWord` (422): a word of `message` (split on non-alphanumeric characters, compared case-insensitively) is `forbidden`, `secret` or `classified`; `word` is that entry.\n- `OutputTooLarge` (422): the output would be longer than 100000 characters (`requested_chars` = characters of the styled message times `repeat`).",
+                "description": "Echo a message\n\nReturns `message` transformed by `style` (`plain`: unchanged, `shout`: uppercase, `whisper`: lowercase) and then concatenated `repeat` times (no separator).\n\nErrors, checked in this order:\n- `QuotaExceeded` (429, retryable): `message` is exactly `trigger:quota`; `retry_after_ms` is 1000, also sent as the header `Retry-After: 1` (seconds).\n- `ForbiddenWord` (422): a word of `message` (split on non-alphanumeric characters, compared case-insensitively) is `forbidden`, `secret` or `classified`; `word` is that entry.\n- `ValidationError` (400) with `field` `repeat`: the output (characters of the styled message times `repeat`) would be longer than 100000 characters; `reason` states both numbers.",
                 "operationId": "Echo",
                 "requestBody": {
                     "content": {
@@ -32,11 +32,11 @@
                         }
                     },
                     "400": {
-                        "description": "BadRequest 400 response",
+                        "description": "ValidationError 400 response",
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/BadRequestResponseContent"
+                                    "$ref": "#/components/schemas/ValidationErrorResponseContent"
                                 }
                             }
                         }
@@ -72,11 +72,11 @@
                         }
                     },
                     "422": {
-                        "description": "OutputTooLarge 422 response",
+                        "description": "ForbiddenWord 422 response",
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/OutputTooLargeResponseContent"
+                                    "$ref": "#/components/schemas/ForbiddenWordResponseContent"
                                 }
                             }
                         }
@@ -222,23 +222,6 @@
                     "message"
                 ]
             },
-            "BadRequestResponseContent": {
-                "type": "object",
-                "description": "The request is malformed: the body is not valid JSON, or the target is invalid.",
-                "properties": {
-                    "code": {
-                        "type": "string"
-                    },
-                    "message": {
-                        "type": "string",
-                        "description": "Human-readable message."
-                    }
-                },
-                "required": [
-                    "code",
-                    "message"
-                ]
-            },
             "EchoRequestContent": {
                 "type": "object",
                 "description": "Message to echo back.",
@@ -253,7 +236,7 @@
                         "default": 1,
                         "maximum": 100,
                         "minimum": 1,
-                        "description": "How many times to repeat the message. The output must not exceed 100000\ncharacters (`OutputTooLarge`).",
+                        "description": "How many times to repeat the message. The output must not exceed 100000\ncharacters (otherwise a `ValidationError` at `repeat`).",
                         "format": "int32"
                     },
                     "style": {
@@ -313,6 +296,28 @@
                     "plain",
                     "shout",
                     "whisper"
+                ]
+            },
+            "ForbiddenWordResponseContent": {
+                "type": "object",
+                "description": "The message contains a forbidden word (`forbidden`, `secret` or\n`classified`, compared case-insensitively on words split at\nnon-alphanumeric characters).",
+                "properties": {
+                    "code": {
+                        "type": "string"
+                    },
+                    "message": {
+                        "type": "string",
+                        "description": "Human-readable message."
+                    },
+                    "word": {
+                        "type": "string",
+                        "description": "The forbidden word found (lowercase list entry)."
+                    }
+                },
+                "required": [
+                    "code",
+                    "message",
+                    "word"
                 ]
             },
             "GatewayTimeoutResponseContent": {
@@ -396,37 +401,6 @@
                     "message"
                 ]
             },
-            "OutputTooLargeResponseContent": {
-                "type": "object",
-                "description": "The output would be longer than 100000 characters.",
-                "properties": {
-                    "code": {
-                        "type": "string"
-                    },
-                    "message": {
-                        "type": "string",
-                        "description": "Human-readable message."
-                    },
-                    "max_chars": {
-                        "type": "integer",
-                        "minimum": 0,
-                        "description": "The output limit in characters (100000).",
-                        "format": "int64"
-                    },
-                    "requested_chars": {
-                        "type": "integer",
-                        "minimum": 0,
-                        "description": "Characters the output would have: styled message characters times `repeat`.",
-                        "format": "int64"
-                    }
-                },
-                "required": [
-                    "code",
-                    "max_chars",
-                    "message",
-                    "requested_chars"
-                ]
-            },
             "PayloadTooLargeResponseContent": {
                 "type": "object",
                 "description": "The request body exceeds the size limit.",
@@ -500,6 +474,33 @@
                 "required": [
                     "code",
                     "message"
+                ]
+            },
+            "ValidationErrorResponseContent": {
+                "type": "object",
+                "description": "The request is invalid.\n\nThe body is not JSON or does not decode as the operation's request\ntype (a wrong type, a missing or unknown field, an unknown enum value\nor union variant, a violated field rule), the API rejects a value, or\nthe request as a whole is refused (a malformed target or HTTP/1.1\nrequest, cleartext where TLS is required).",
+                "properties": {
+                    "code": {
+                        "type": "string"
+                    },
+                    "message": {
+                        "type": "string",
+                        "description": "Human-readable message."
+                    },
+                    "field": {
+                        "type": "string",
+                        "description": "Path of the offending body value (`items[2].name`); empty for the\nbody as a whole (malformed JSON) or the request itself."
+                    },
+                    "reason": {
+                        "type": "string",
+                        "description": "What is wrong with it."
+                    }
+                },
+                "required": [
+                    "code",
+                    "field",
+                    "message",
+                    "reason"
                 ]
             }
         }

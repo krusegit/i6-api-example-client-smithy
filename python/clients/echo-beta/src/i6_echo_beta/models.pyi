@@ -41,23 +41,6 @@ class BadGateway(ServiceError, _SerdeShape):
     """
 
 @dataclass(kw_only=True)
-class BadRequest(ServiceError, _SerdeShape):
-    """
-    The request is malformed: the body is not valid JSON, or the target is
-    invalid.
-    """
-
-    code: str
-    response_metadata: ErrorResponseMetadata = ...
-    """
-    Metadata about the response that produced this error.
-
-    Use this to read the error code or to recover the request identifiers a
-    service's support team needs in order to investigate a call. Members of
-    the metadata are individually optional.
-    """
-
-@dataclass(kw_only=True)
 class GatewayTimeout(ServiceError, _SerdeShape):
     """The API did not answer in time."""
 
@@ -144,14 +127,21 @@ class UnsupportedMediaType(ServiceError, _SerdeShape):
 @dataclass(kw_only=True)
 class ValidationError(ServiceError, _SerdeShape):
     """
-    The request body is valid JSON but violates the operation's types or
-    constraints: a wrong type, a missing or unknown field, an unknown enum
-    value or union variant, or a violated field rule.
+    The request is invalid.
+
+    The body is not JSON or does not decode as the operation's request type
+    (a wrong type, a missing or unknown field, an unknown enum value or
+    union variant, a violated field rule), the API rejects a value, or the
+    request as a whole is refused (a malformed target or HTTP/1.1 request,
+    cleartext where TLS is required).
     """
 
     code: str
     field: str
-    """Path of the offending value (`items[2].name`; empty for the whole body)."""
+    """
+    Path of the offending body value (`items[2].name`); empty for the body
+    as a whole (malformed JSON) or the request itself.
+    """
     reason: str
     """What is wrong with it."""
     response_metadata: ErrorResponseMetadata = ...
@@ -197,22 +187,6 @@ class CaseStyle(UnknownEnumMixin, StrEnum):
     TITLE = "title"
 
 @dataclass(kw_only=True)
-class EmptyPattern(ServiceError, _SerdeShape):
-    """A `replace` step has an empty `from` pattern."""
-
-    code: str
-    step_index: int
-    """Index of the offending step."""
-    response_metadata: ErrorResponseMetadata = ...
-    """
-    Metadata about the response that produced this error.
-
-    Use this to read the error code or to recover the request identifiers a
-    service's support team needs in order to investigate a call. Members of
-    the metadata are individually optional.
-    """
-
-@dataclass(kw_only=True)
 class InfoInput(_SerdeShape):
     """Dataclass for InfoInput structure."""
 
@@ -248,7 +222,7 @@ class Replace(_SerdeShape):
     """
 
     from_: str
-    """The pattern, 1 to 64 characters (empty fails with `EmptyPattern`)."""
+    """The pattern, 1 to 64 characters."""
     to: str
     """The replacement, at most 64 characters."""
 
@@ -256,7 +230,7 @@ class ReplaceDict(TypedDict, total=False):
     """Dictionary form of `Replace`."""
 
     from_: Required[str]
-    """The pattern, 1 to 64 characters (empty fails with `EmptyPattern`)."""
+    """The pattern, 1 to 64 characters."""
     to: Required[str]
     """The replacement, at most 64 characters."""
 
@@ -341,32 +315,13 @@ class StepKind(UnknownEnumMixin, StrEnum):
     TRUNCATE = "truncate"
 
 @dataclass(kw_only=True)
-class TooManySteps(ServiceError, _SerdeShape):
-    """The pipeline has more than 16 steps."""
-
-    code: str
-    max: int
-    """The most steps allowed (16)."""
-    response_metadata: ErrorResponseMetadata = ...
-    """
-    Metadata about the response that produced this error.
-
-    Use this to read the error code or to recover the request identifiers a
-    service's support team needs in order to investigate a call. Members of
-    the metadata are individually optional.
-    """
-
-@dataclass(kw_only=True)
 class TransformInput(_SerdeShape):
     """A text and the pipeline of steps to apply to it, in order."""
 
     text: str | None = ...
     """Input text, at most 10000 characters."""
     steps: list[TransformUnion] | None = ...
-    """
-    Steps applied in order. More than 16 fail with `TooManySteps` (more than
-    64 are rejected as invalid).
-    """
+    """Steps applied in order, at most 16."""
 
 class TransformInputDict(TypedDict, total=False):
     """Dictionary form of `TransformInput`."""
@@ -374,10 +329,7 @@ class TransformInputDict(TypedDict, total=False):
     text: Required[str]
     """Input text, at most 10000 characters."""
     steps: Required[Sequence[TransformUnion | TransformUnionDict]]
-    """
-    Steps applied in order. More than 16 fail with `TooManySteps` (more than
-    64 are rejected as invalid).
-    """
+    """Steps applied in order, at most 16."""
 
 @dataclass(kw_only=True)
 class TransformOutput(_SerdeShape):

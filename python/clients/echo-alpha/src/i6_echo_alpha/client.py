@@ -65,9 +65,9 @@ class EchoAlpha(HttpClient[Config]):
         - `ForbiddenWord` (422): a word of `message` (split on non-alphanumeric
           characters, compared case-insensitively) is `forbidden`, `secret` or
           `classified`; `word` is that entry.
-        - `OutputTooLarge` (422): the output would be longer than 100000
-          characters (`requested_chars` = characters of the styled message times
-          `repeat`).
+        - `ValidationError` (400) with `field` `repeat`: the output (characters
+          of the styled message times `repeat`) would be longer than 100000
+          characters; `reason` states both numbers.
 
         Args:
             plugins:
