@@ -3,7 +3,7 @@ using System.Net;
 using System.Text.Json;
 
 // fetch-model and generate for the .NET example (see README.md).
-//   dotnet run --project tools/dotnet -- fetch-model [--proxy URL]
+//   dotnet run --project tools/dotnet -- fetch-model [BASE_URL]
 //   dotnet run --project tools/dotnet -- generate
 var root = FindRepoRoot();
 var clientsDir = Path.Combine(root, "dotnet", "clients");
@@ -16,22 +16,18 @@ var openApiDir = Path.Combine(root, "tools", "dotnet", "openapi");
 
 return args switch
 {
-    ["fetch-model"] => await FetchModel(Environment.GetEnvironmentVariable("I6_PROXY_URL") is { Length: > 0 } env ? env : "http://127.0.0.1:8080"),
-    ["fetch-model", "--proxy", var proxy] => await FetchModel(proxy),
+    ["fetch-model"] => await FetchModel(Environment.GetEnvironmentVariable("I6_BASE_URL") is { Length: > 0 } env ? env : "https://localhost:8443"),
+    ["fetch-model", var baseUrl] => await FetchModel(baseUrl),
     ["generate"] => await Generate(),
     _ => Usage(),
 };
 
-// GET <proxy>/smithy.json over HTTP/2 cleartext (prior knowledge) and store the body byte-for-byte.
-async Task<int> FetchModel(string proxy)
+// GET <base>/smithy.json with a default HttpClient and store the body byte-for-byte. A private CA
+// is trusted through SSL_CERT_FILE, which .NET on Linux reads.
+async Task<int> FetchModel(string baseUrl)
 {
-    var url = new Uri(new Uri(proxy.TrimEnd('/') + "/"), "smithy.json");
-    using var http = new HttpClient
-    {
-        DefaultRequestVersion = HttpVersion.Version20,
-        DefaultVersionPolicy = HttpVersionPolicy.RequestVersionExact,
-        Timeout = TimeSpan.FromSeconds(10),
-    };
+    var url = new Uri(new Uri(baseUrl.TrimEnd('/') + "/"), "smithy.json");
+    using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(10) };
     byte[] body;
     try
     {
@@ -52,7 +48,8 @@ async Task<int> FetchModel(string proxy)
     }
     catch (Exception e) when (e is HttpRequestException or TaskCanceledException or JsonException)
     {
-        Console.Error.WriteLine($"fetch-model: cannot fetch {url}: {e.Message}");
+        var cause = e.InnerException is { } inner && !e.Message.Contains(inner.Message) ? $" ({inner.Message})" : "";
+        Console.Error.WriteLine($"fetch-model: cannot fetch {url}: {e.Message}{cause}");
         return 1;
     }
 
@@ -169,6 +166,6 @@ static string FindRepoRoot()
 
 static int Usage()
 {
-    Console.Error.WriteLine("usage: dotnet run --project tools/dotnet -- fetch-model [--proxy URL] | generate");
+    Console.Error.WriteLine("usage: dotnet run --project tools/dotnet -- fetch-model [BASE_URL] | generate");
     return 2;
 }

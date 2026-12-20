@@ -8,43 +8,52 @@ using System;
 namespace I6Example.EchoBeta.Models
 {
     /// <summary>
-    /// Composed type wrapper for classes <see cref="global::I6Example.EchoBeta.Models.TransformUnionMember1"/>, <see cref="global::I6Example.EchoBeta.Models.TransformUnionMember2"/>, <see cref="global::I6Example.EchoBeta.Models.TransformUnionMember3"/>, <see cref="global::I6Example.EchoBeta.Models.TransformUnionMember4"/>
+    /// One step: an object with exactly one key naming the step.
     /// </summary>
     [global::System.CodeDom.Compiler.GeneratedCode("Kiota", "1.0.0")]
-    public partial class TransformUnion : IComposedTypeWrapper, IParsable
+    public partial class TransformUnion : IAdditionalDataHolder, IParsable
     {
-        /// <summary>Composed type representation for type <see cref="global::I6Example.EchoBeta.Models.TransformUnionMember1"/></summary>
+        /// <summary>Stores additional data not described in the OpenAPI description found when deserializing. Can be used for serialization as well.</summary>
+        public IDictionary<string, object> AdditionalData { get; set; }
+        /// <summary>Change the letter case of the text.</summary>
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
 #nullable enable
-        public global::I6Example.EchoBeta.Models.TransformUnionMember1? TransformUnionMember1 { get; set; }
+        public global::I6Example.EchoBeta.Models.Case? Case { get; set; }
 #nullable restore
 #else
-        public global::I6Example.EchoBeta.Models.TransformUnionMember1 TransformUnionMember1 { get; set; }
+        public global::I6Example.EchoBeta.Models.Case Case { get; set; }
 #endif
-        /// <summary>Composed type representation for type <see cref="global::I6Example.EchoBeta.Models.TransformUnionMember2"/></summary>
+        /// <summary>Replace every (non-overlapping, left to right) occurrence of `from` by `to`.</summary>
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
 #nullable enable
-        public global::I6Example.EchoBeta.Models.TransformUnionMember2? TransformUnionMember2 { get; set; }
+        public global::I6Example.EchoBeta.Models.Replace? Replace { get; set; }
 #nullable restore
 #else
-        public global::I6Example.EchoBeta.Models.TransformUnionMember2 TransformUnionMember2 { get; set; }
+        public global::I6Example.EchoBeta.Models.Replace Replace { get; set; }
 #endif
-        /// <summary>Composed type representation for type <see cref="global::I6Example.EchoBeta.Models.TransformUnionMember3"/></summary>
+        /// <summary>Reverse the text by Unicode scalar value.</summary>
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
 #nullable enable
-        public global::I6Example.EchoBeta.Models.TransformUnionMember3? TransformUnionMember3 { get; set; }
+        public global::I6Example.EchoBeta.Models.ReverseStruct? Reverse { get; set; }
 #nullable restore
 #else
-        public global::I6Example.EchoBeta.Models.TransformUnionMember3 TransformUnionMember3 { get; set; }
+        public global::I6Example.EchoBeta.Models.ReverseStruct Reverse { get; set; }
 #endif
-        /// <summary>Composed type representation for type <see cref="global::I6Example.EchoBeta.Models.TransformUnionMember4"/></summary>
+        /// <summary>Keep the first `max_chars` characters (Unicode scalar values).</summary>
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
 #nullable enable
-        public global::I6Example.EchoBeta.Models.TransformUnionMember4? TransformUnionMember4 { get; set; }
+        public global::I6Example.EchoBeta.Models.Truncate? Truncate { get; set; }
 #nullable restore
 #else
-        public global::I6Example.EchoBeta.Models.TransformUnionMember4 TransformUnionMember4 { get; set; }
+        public global::I6Example.EchoBeta.Models.Truncate Truncate { get; set; }
 #endif
+        /// <summary>
+        /// Instantiates a new <see cref="global::I6Example.EchoBeta.Models.TransformUnion"/> and sets the default values.
+        /// </summary>
+        public TransformUnion()
+        {
+            AdditionalData = new Dictionary<string, object>();
+        }
         /// <summary>
         /// Creates a new instance of the appropriate class based on discriminator value
         /// </summary>
@@ -53,9 +62,7 @@ namespace I6Example.EchoBeta.Models
         public static global::I6Example.EchoBeta.Models.TransformUnion CreateFromDiscriminatorValue(IParseNode parseNode)
         {
             if(ReferenceEquals(parseNode, null)) throw new ArgumentNullException(nameof(parseNode));
-            var mappingValue = parseNode.GetChildNode("")?.GetStringValue();
-            var result = new global::I6Example.EchoBeta.Models.TransformUnion();
-            return result;
+            return new global::I6Example.EchoBeta.Models.TransformUnion();
         }
         /// <summary>
         /// The deserialization information for the current model
@@ -63,23 +70,13 @@ namespace I6Example.EchoBeta.Models
         /// <returns>A IDictionary&lt;string, Action&lt;IParseNode&gt;&gt;</returns>
         public virtual IDictionary<string, Action<IParseNode>> GetFieldDeserializers()
         {
-            if(TransformUnionMember1 != null)
+            return new Dictionary<string, Action<IParseNode>>
             {
-                return TransformUnionMember1.GetFieldDeserializers();
-            }
-            else if(TransformUnionMember2 != null)
-            {
-                return TransformUnionMember2.GetFieldDeserializers();
-            }
-            else if(TransformUnionMember3 != null)
-            {
-                return TransformUnionMember3.GetFieldDeserializers();
-            }
-            else if(TransformUnionMember4 != null)
-            {
-                return TransformUnionMember4.GetFieldDeserializers();
-            }
-            return new Dictionary<string, Action<IParseNode>>();
+                { "case", n => { Case = n.GetObjectValue<global::I6Example.EchoBeta.Models.Case>(global::I6Example.EchoBeta.Models.Case.CreateFromDiscriminatorValue); } },
+                { "replace", n => { Replace = n.GetObjectValue<global::I6Example.EchoBeta.Models.Replace>(global::I6Example.EchoBeta.Models.Replace.CreateFromDiscriminatorValue); } },
+                { "reverse", n => { Reverse = n.GetObjectValue<global::I6Example.EchoBeta.Models.ReverseStruct>(global::I6Example.EchoBeta.Models.ReverseStruct.CreateFromDiscriminatorValue); } },
+                { "truncate", n => { Truncate = n.GetObjectValue<global::I6Example.EchoBeta.Models.Truncate>(global::I6Example.EchoBeta.Models.Truncate.CreateFromDiscriminatorValue); } },
+            };
         }
         /// <summary>
         /// Serializes information the current object
@@ -88,22 +85,11 @@ namespace I6Example.EchoBeta.Models
         public virtual void Serialize(ISerializationWriter writer)
         {
             if(ReferenceEquals(writer, null)) throw new ArgumentNullException(nameof(writer));
-            if(TransformUnionMember1 != null)
-            {
-                writer.WriteObjectValue<global::I6Example.EchoBeta.Models.TransformUnionMember1>(null, TransformUnionMember1);
-            }
-            else if(TransformUnionMember2 != null)
-            {
-                writer.WriteObjectValue<global::I6Example.EchoBeta.Models.TransformUnionMember2>(null, TransformUnionMember2);
-            }
-            else if(TransformUnionMember3 != null)
-            {
-                writer.WriteObjectValue<global::I6Example.EchoBeta.Models.TransformUnionMember3>(null, TransformUnionMember3);
-            }
-            else if(TransformUnionMember4 != null)
-            {
-                writer.WriteObjectValue<global::I6Example.EchoBeta.Models.TransformUnionMember4>(null, TransformUnionMember4);
-            }
+            writer.WriteObjectValue<global::I6Example.EchoBeta.Models.Case>("case", Case);
+            writer.WriteObjectValue<global::I6Example.EchoBeta.Models.Replace>("replace", Replace);
+            writer.WriteObjectValue<global::I6Example.EchoBeta.Models.ReverseStruct>("reverse", Reverse);
+            writer.WriteObjectValue<global::I6Example.EchoBeta.Models.Truncate>("truncate", Truncate);
+            writer.WriteAdditionalData(AdditionalData);
         }
     }
 }

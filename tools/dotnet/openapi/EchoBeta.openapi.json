@@ -727,57 +727,22 @@
                 ]
             },
             "TransformUnion": {
+                "type": "object",
                 "description": "One step: an object with exactly one key naming the step.",
-                "oneOf": [
-                    {
-                        "type": "object",
-                        "title": "reverse",
-                        "properties": {
-                            "reverse": {
-                                "$ref": "#/components/schemas/ReverseStruct"
-                            }
-                        },
-                        "required": [
-                            "reverse"
-                        ]
+                "properties": {
+                    "reverse": {
+                        "$ref": "#/components/schemas/ReverseStruct"
                     },
-                    {
-                        "type": "object",
-                        "title": "case",
-                        "properties": {
-                            "case": {
-                                "$ref": "#/components/schemas/Case"
-                            }
-                        },
-                        "required": [
-                            "case"
-                        ]
+                    "case": {
+                        "$ref": "#/components/schemas/Case"
                     },
-                    {
-                        "type": "object",
-                        "title": "replace",
-                        "properties": {
-                            "replace": {
-                                "$ref": "#/components/schemas/Replace"
-                            }
-                        },
-                        "required": [
-                            "replace"
-                        ]
+                    "replace": {
+                        "$ref": "#/components/schemas/Replace"
                     },
-                    {
-                        "type": "object",
-                        "title": "truncate",
-                        "properties": {
-                            "truncate": {
-                                "$ref": "#/components/schemas/Truncate"
-                            }
-                        },
-                        "required": [
-                            "truncate"
-                        ]
+                    "truncate": {
+                        "$ref": "#/components/schemas/Truncate"
                     }
-                ]
+                }
             },
             "Truncate": {
                 "type": "object",

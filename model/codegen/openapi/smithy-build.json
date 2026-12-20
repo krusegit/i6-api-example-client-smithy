@@ -8,7 +8,8 @@
       "plugins": {
         "openapi": {
           "service": "i6.echo_alpha#EchoAlpha",
-          "useIntegerType": true
+          "useIntegerType": true,
+          "unionStrategy": "structure"
         }
       }
     },
@@ -16,7 +17,8 @@
       "plugins": {
         "openapi": {
           "service": "i6.echo_beta#EchoBeta",
-          "useIntegerType": true
+          "useIntegerType": true,
+          "unionStrategy": "structure"
         }
       }
     }
