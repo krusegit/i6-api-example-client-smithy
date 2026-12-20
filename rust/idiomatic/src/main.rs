@@ -168,8 +168,9 @@ async fn main() -> Result<(), Box<dyn Error>> {
         other => panic!("expected ForbiddenWord, got {other:?}"),
     }
 
-    // QuotaExceeded is @retryable, so the standard retry strategy tries again until it
-    // runs out of attempts, with its own short jittered backoff: it doesn't read `retry_after_ms`.
+    // QuotaExceeded is @retryable, so the standard retry strategy tries again until it runs
+    // out of attempts, with its own short jittered backoff: it reads neither `retry_after_ms`
+    // nor the `Retry-After` header.
     let attempts = Attempts::default();
     let started = Instant::now();
     let err = alpha

@@ -92,7 +92,7 @@ fn cases() -> Result<Vec<Case>, BuildError> {
              transformed("DLR0W 6I", applied, stats), 1),
         Case("echo secret", echo("top Secret plan", None, None),
              Seen::ForbiddenWord("secret".to_owned()), 1),
-        // @retryable: the standard retry strategy makes all 3 attempts, with its own backoff.
+        // @retryable: 3 attempts, with the strategy's own backoff (`Retry-After` isn't read).
         Case("echo quota", echo("trigger:quota", None, None), Seen::QuotaExceeded(1000), 3),
         // smithy-rs doesn't check @range on the client; the server rejects repeat 0.
         Case("echo repeat=0", echo("hello i6", Some(0), None),

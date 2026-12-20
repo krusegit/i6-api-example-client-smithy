@@ -306,7 +306,10 @@ class QuotaExceeded(ServiceError, _SerdeShape):
 
     code: str
     retry_after_ms: int
-    """Milliseconds to wait before retrying (1000)."""
+    """
+    Milliseconds to wait before retrying (1000); also sent as the
+    `Retry-After` header, in whole seconds rounded up.
+    """
     response_metadata: ErrorResponseMetadata = ...
     """
     Metadata about the response that produced this error.

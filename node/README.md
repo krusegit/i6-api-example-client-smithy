@@ -27,7 +27,7 @@ try {
   await alpha.echo({ message: "trigger:quota" });
 } catch (err) {
   if (!(err instanceof QuotaExceeded)) throw err;
-  console.log(err.retry_after_ms, err.$metadata.attempts, err.$metadata.totalRetryDelay); // 1000 3 1727
+  console.log(err.retry_after_ms, err.$metadata.attempts, err.$metadata.totalRetryDelay); // 1000 3 2251
 }
 ```
 
@@ -115,7 +115,7 @@ echo: "HELLO I6 HELLO I6 " x2 style=shout
   PASS echo shout
 ForbiddenWord: word=secret (the message contains the forbidden word `secret`)
   PASS ForbiddenWord.word
-QuotaExceeded: retry_after_ms=1000 attempts=3 backoff=1727 ms
+QuotaExceeded: retry_after_ms=1000 attempts=3 backoff=2251 ms
   PASS QuotaExceeded
 ValidationError: field=repeat reason=must be at least 1, got 0
   PASS ValidationError
@@ -210,11 +210,12 @@ package whose client threw it.
 **@retryable.** `QuotaExceeded` gets `$retryable = {}`. The standard retry
 strategy (default 3 attempts) retries it: HTTP 429 classifies it as a
 throttling error, and `$retryable` alone would make it a transient one.
-Observed live: `$metadata.attempts` 3, `totalRetryDelay` 1.4–2.1 s, and three
-429 lines in the proxy log 0.6 s and 1.2 s apart. The backoff is jittered
-exponential (random × 1 s, then random × 2 s for throttling). The client
-honours a `Retry-After` / `x-amz-retry-after` header, but not the body's
-`retry_after_ms`.
+The platform sends `Retry-After: 1` with it, and the client honours that
+header: each retry waits `max(jittered backoff, Retry-After)` (the backoff is
+random × 1 s, then random × 2 s for throttling; the header wait is capped at
+backoff + 5 s). Observed live: `$metadata.attempts` 3 and `totalRetryDelay`
+2.0–2.7 s over eight runs (before the header was sent: 1.4–2.1 s). It would
+read `x-amz-retry-after` the same way, but not the body's `retry_after_ms`.
 
 **Enums** are a `const` object (`EchoStyle.SHOUT === "shout"`) plus a union
 of string literals. Values the client doesn't know pass through unchanged as

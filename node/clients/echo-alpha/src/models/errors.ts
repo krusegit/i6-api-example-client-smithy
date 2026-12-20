@@ -308,7 +308,8 @@ export class QuotaExceeded extends __BaseException {
   $retryable = {};
   code: string;
   /**
-   * Milliseconds to wait before retrying (1000).
+   * Milliseconds to wait before retrying (1000); also sent as the
+   * `Retry-After` header, in whole seconds rounded up.
    * @public
    */
   retry_after_ms: number;

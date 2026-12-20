@@ -125,7 +125,7 @@ and pure functions read the result:
 
 ```rust
 Case("echo secret", echo("top Secret plan", None, None), Seen::ForbiddenWord("secret".to_owned()), 1),
-// @retryable: the standard retry strategy makes all 3 attempts, with its own backoff.
+// @retryable: 3 attempts, with the strategy's own backoff (`Retry-After` isn't read).
 Case("echo quota", echo("trigger:quota", None, None), Seen::QuotaExceeded(1000), 3),
 
 async fn send((alpha, beta): &(Alpha, Beta), call: Call) -> Result<Seen, String> {
@@ -315,10 +315,12 @@ By inspection of the generated code unless marked *observed live*.
   and 14 to 101 ms before the 3rd, over seven runs. That matches Retry
   Behavior 2.1 for non-throttling errors (selected by `BehaviorVersion::latest()`):
   a 50 ms base doubling per attempt, with full jitter. `retry_after_ms` in the
-  body is not read. The only explicit delay smithy-rs knows is the AWS
-  `x-amz-retry-after` header, and its classifier isn't registered for a generic
-  client; the platform sends no `Retry-After` either. So the client retries
-  inside the 1000 ms the server asked for. Honouring it would take a custom
+  body is not read, and neither is the `Retry-After: 1` header the platform
+  now sends with it (re-measured live: still 3 attempts, all within ~50–140 ms).
+  The only explicit delay smithy-rs knows is the AWS `x-amz-retry-after`
+  header, and its classifier isn't registered for a generic client; no
+  classifier reads `Retry-After`. So the client retries inside the 1000 ms the
+  server asked for. Honouring it would take a custom
   `ClassifyRetry` that reads the typed error and returns
   `RetryAction::retryable_error_with_explicit_delay`. Connection-refused errors
   are retried too (3 attempts).

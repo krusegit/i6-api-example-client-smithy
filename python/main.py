@@ -86,7 +86,8 @@ def echo_examples(alpha: EchoAlpha, counter: AttemptCounter) -> None:
 
     # QuotaExceeded is @retryable, so the client retries it with its default
     # strategy (standard mode, 3 attempts) before raising it. The backoff is
-    # its own short jitter: the body's `retry_after_ms` isn't read.
+    # its own short jitter: neither the body's `retry_after_ms` nor the
+    # `Retry-After` header is read (only an `x-amz-retry-after` header would be).
     counter.attempts = 0
     quota = expect_error(
         QuotaExceeded, lambda: alpha.echo(EchoInput(message="trigger:quota"))

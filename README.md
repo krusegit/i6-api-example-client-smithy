@@ -11,10 +11,10 @@ edited.
 
 | Language | Example | Client generator |
 |---|---|---|
-| Rust | [`rust/idiomatic/src/main.rs`](rust/idiomatic/src/main.rs) (254 lines), [`rust/functional/src/main.rs`](rust/functional/src/main.rs) (300) | smithy-rs 0.1.44 (native Smithy) |
-| Node / TypeScript | [`node/main.ts`](node/main.ts) (168) | smithy-typescript 0.56.0 (native Smithy) |
-| Python | [`python/main.py`](python/main.py) (175) | smithy-python, commit `9293f66` (generator 0.7.0; native Smithy, pre-release) |
-| .NET | [`dotnet/example/Program.cs`](dotnet/example/Program.cs) (187) | **Smithy → OpenAPI → Kiota** (smithy-openapi 1.75.1, Kiota 1.40.0) |
+| Rust | [`rust/idiomatic/src/main.rs`](rust/idiomatic/src/main.rs) (255 lines), [`rust/functional/src/main.rs`](rust/functional/src/main.rs) (300) | smithy-rs 0.1.44 (native Smithy) |
+| Node / TypeScript | [`node/main.ts`](node/main.ts) (169) | smithy-typescript 0.56.0 (native Smithy) |
+| Python | [`python/main.py`](python/main.py) (176) | smithy-python, commit `9293f66` (generator 0.7.0; native Smithy, pre-release) |
+| .NET | [`dotnet/example/Program.cs`](dotnet/example/Program.cs) (186) | **Smithy → OpenAPI → Kiota** (smithy-openapi 1.75.1, Kiota 1.40.0) |
 
 There is no official Smithy code generator for C#, so .NET converts the model to OpenAPI with
 the official `smithy-openapi` plugin and generates the client with Microsoft Kiota; see
@@ -112,7 +112,8 @@ To run the platform locally, start `echo-alpha`, `echo-beta` and `i6-api-proxy -
 ## Findings per generator
 
 "Live" = observed against the platform; "code" = read from the generated code or generator; "offline"
-= tested against a stub or by feeding the generated deserializer.
+= tested against a stub or by feeding the generated deserializer. **Changed** marks what the
+platform's `Retry-After` header (sent with `QuotaExceeded` since platform commit `bcb9e21`) changed.
 
 | | smithy-rs (Rust) | smithy-typescript (Node) | smithy-python | smithy-openapi + Kiota (.NET) |
 |---|---|---|---|---|
@@ -123,14 +124,14 @@ To run the platform locally, start `echo-alpha`, `echo-beta` and `i6-api-proxy -
 | **Enum, unknown value** | `Unknown(UnknownVariantValue)`, raw string kept (offline) | Plain string passes through, despite the literal-union type (offline) | Synthetic `StrEnum` member, equals the raw string (offline) | `null`; the raw string is lost (offline) |
 | **Union, unknown variant** | `TransformUnion::Unknown` (no payload); sending it is an error (offline) | `{ $unknown: [key, value] }`; can be sent (offline) | `TransformUnionUnknown`, **but `tag` is the literal `"unknown"`, not the wire key** (offline); sending it raises | All variants null, the data in `AdditionalData` (offline); needs `unionStrategy: structure` at all (below) |
 | **Map** (`stats`) | `HashMap<String, i64>` | `Record<string, number>` (above 2^53 loses precision) | `dict[str, int]` | Empty class; entries in `AdditionalData` as `decimal` (live) |
-| **@retryable** (`QuotaExceeded`, 429) | Honoured once retries are enabled: generic clients default to **no retries**; `RetryConfig::standard()` → 3 attempts, ~15–100 ms jittered backoff (live) | Honoured by default: 3 attempts, 1.4–2.1 s total backoff (`$metadata.attempts`/`totalRetryDelay`, live) | Honoured by default: 3 attempts, ~50 ms jittered backoff (interceptor, live) | Trait lost in OpenAPI. Kiota's `RetryHandler` retries 429/503/504 **by status**: 4 attempts over 21 s, then throws `AggregateException`, not the generated type (live) |
-| **Server retry hint** | Not read (`retry_after_ms` body field; no header sent) | Reads `Retry-After` / `x-amz-retry-after` headers only | Reads `x-amz-retry-after` header only | Reads `Retry-After` header only |
+| **@retryable** (`QuotaExceeded`, 429) | Honoured once retries are enabled: generic clients default to **no retries**; `RetryConfig::standard()` → 3 attempts, ~50–140 ms in all, unchanged (live) | Honoured by default: 3 attempts. **Changed:** 2.0–2.7 s total backoff, was 1.4–2.1 s (`$metadata.attempts`/`totalRetryDelay`, live) | Honoured by default: 3 attempts, ~70–120 ms in all, unchanged (interceptor, live) | Trait lost in OpenAPI. Kiota's `RetryHandler` retries 429/503/504 **by status**: 4 attempts, then throws `AggregateException`, not the generated type. **Changed:** over 3 s (1 s apart), was 21 s (live) |
+| **Server retry hint** (`Retry-After: 1` header + body `retry_after_ms`) | Neither read: no header classifier for generic clients (code), retries still ~20–100 ms apart (live) | **Changed: honoured.** Each wait is `max(own jittered backoff, Retry-After)` (code + live) | Neither read: only `x-amz-retry-after` is parsed (code); `QuotaExceeded.retry_after` stays `None` (live) | **Changed: honoured.** Waits exactly `Retry-After` instead of `Delay * 2^n` (live) |
 | **Defaults** (`repeat` 1, `style` plain) | Unset members omitted; server applies them (live) | Omitted (offline capture) | Omitted (live) | `repeat = 1` set by the generated constructor and sent; `style` default dropped by Kiota (live) |
 | **@range / @length / @required** | Not checked; server returns `ValidationError` (live) | Not checked (live) | `@required` checked before sending; range/length not (live) | Nothing checked, every property nullable (code) |
 | **Transport** | Offers ALPN `h2, http/1.1` (fixed in the HTTP library); HTTP/1.1 on `http://` | `NodeHttpHandler`: HTTP/1.1 on both | urllib3: HTTP/1.1 on both | `HttpClient` HTTP/2 via ALPN, HTTP/1.1 on `http://` |
 | **Reads restJson1 `http` list** | No | No; it switches to `NodeHttp2Handler` only for `eventStreamHttp: ["h2"]` (generator bytecode) | No (copied into `schemas.py`, unused) | No (OpenAPI can't express it) |
 | **CA trust** | `SSL_CERT_FILE` (rustls-native-certs) | `NODE_EXTRA_CA_CERTS` | `SSL_CERT_FILE` (OpenSSL); `REQUESTS_CA_BUNDLE` ignored | `SSL_CERT_FILE` |
-| **Workarounds in the example** | None for transport. A small public interceptor counts attempts | None | None. A public interceptor counts attempts | `unionStrategy: "structure"`; `x-amzn-errortype` + `AdditionalData` for the colliding errors; a per-request `RetryHandlerOption` to bound retries and get the generated exception |
+| **Workarounds in the example** | None for transport. A small public interceptor counts attempts | None | None. A public interceptor counts attempts | `unionStrategy: "structure"`; `x-amzn-errortype` + `AdditionalData` for the colliding errors; a per-request `RetryHandlerOption` (`MaxRetry`, `ShouldRetry`) to get the generated exception instead of `AggregateException`. **Changed:** its `Delay = 1` is gone, the header sets the wait |
 
 ### Caused by the served model
 
@@ -147,10 +148,20 @@ To run the platform locally, start `echo-alpha`, `echo-beta` and `i6-api-proxy -
 2. **The old error-code fallback finding is resolved.** The body `code` is now the shape name
    (`"code":"ValidationError"`), so a client without the header still picks the right type
    (smithy-typescript, offline).
-3. **`QuotaExceeded` carries its retry hint only in the body** (`retry_after_ms`), and no
-   generator reads modeled body members for backoff. smithy-typescript and Kiota would honour a
-   `Retry-After` header, smithy-python an `x-amz-retry-after` header. All native clients retry it
-   well inside the 1000 ms it asks for.
+3. **`QuotaExceeded` now also sends `Retry-After: 1`** (whole seconds, rounded up from
+   `retry_after_ms`; the body is unchanged). No generator reads modeled body members for backoff,
+   so this header is what counts:
+   - smithy-typescript and Kiota honour it now (Node: each retry waits at least 1 s; Kiota: 1 s
+     instead of 3, 6, 12 s, so its default 4 attempts take ~3 s instead of 21 s).
+   - smithy-rs and smithy-python still ignore it and retry well inside the 1000 ms asked for.
+     smithy-python parses only `x-amz-retry-after` (milliseconds, AWS); generic smithy-rs clients
+     register no header classifier at all.
+   - The Smithy model intentionally doesn't model the header (only the documentation of
+     `retry_after_ms` and `echo` changed). The platform's own OpenAPI documents declare
+     `x-amzn-errortype` and `Retry-After` response headers, but the .NET path converts the
+     **Smithy** model with smithy-openapi, so neither header appears in its OpenAPI (checked:
+     no response has `headers`) nor in the Kiota client. Kiota reads `Retry-After` from the
+     response at run time anyway, so nothing is lost.
 4. **`restJson1` `http: ["h2", "http/1.1"]` is informational.** No generator chooses its HTTP
    stack from it; the listener accepts whatever each default stack speaks, so nothing breaks.
 

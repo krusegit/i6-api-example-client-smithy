@@ -89,8 +89,9 @@ async function echoExamples(): Promise<void> {
 
   // QuotaExceeded is @retryable (and HTTP 429), so the client's default
   // retry strategy (standard mode, 3 attempts) retries it before throwing.
-  // `$metadata` reports the attempts and the total backoff; the backoff is
-  // the client's own jittered delay, the body's `retry_after_ms` is not read.
+  // `$metadata` reports the attempts and the total backoff. Each wait is at
+  // least the platform's `Retry-After: 1` header (the body's `retry_after_ms`
+  // is not read), or the client's own jittered delay if that is longer.
   const quota = await expectError(QuotaExceeded, () => alpha.echo({ message: "trigger:quota" }));
   if (quota) {
     const { attempts, totalRetryDelay } = quota.$metadata;

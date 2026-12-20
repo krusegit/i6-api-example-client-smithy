@@ -25,7 +25,7 @@ cargo run --manifest-path tools/rust/Cargo.toml -- generate
   ```
 
   Against `https://localhost:8443` and `http://127.0.0.1:8443` it writes the
-  same 24493 bytes as the committed model (`git diff model/` stays empty).
+  same 24614 bytes as the committed model (`git diff model/` stays empty).
 - `generate` runs smithy-rs through the shared Gradle build
   (`model/gradlew --quiet :rust:clean :rust:smithyBuild`, `gradlew.bat` on
   Windows; configuration in `model/codegen/rust/smithy-build.json`). Then it

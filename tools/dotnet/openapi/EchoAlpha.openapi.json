@@ -8,7 +8,7 @@
     "paths": {
         "/echo-alpha/echo": {
             "post": {
-                "description": "Echo a message\n\nReturns `message` transformed by `style` (`plain`: unchanged, `shout`: uppercase, `whisper`: lowercase) and then concatenated `repeat` times (no separator).\n\nErrors, checked in this order:\n- `QuotaExceeded` (429, retryable): `message` is exactly `trigger:quota`; `retry_after_ms` is 1000.\n- `ForbiddenWord` (422): a word of `message` (split on non-alphanumeric characters, compared case-insensitively) is `forbidden`, `secret` or `classified`; `word` is that entry.\n- `OutputTooLarge` (422): the output would be longer than 100000 characters (`requested_chars` = characters of the styled message times `repeat`).",
+                "description": "Echo a message\n\nReturns `message` transformed by `style` (`plain`: unchanged, `shout`: uppercase, `whisper`: lowercase) and then concatenated `repeat` times (no separator).\n\nErrors, checked in this order:\n- `QuotaExceeded` (429, retryable): `message` is exactly `trigger:quota`; `retry_after_ms` is 1000, also sent as the header `Retry-After: 1` (seconds).\n- `ForbiddenWord` (422): a word of `message` (split on non-alphanumeric characters, compared case-insensitively) is `forbidden`, `secret` or `classified`; `word` is that entry.\n- `OutputTooLarge` (422): the output would be longer than 100000 characters (`requested_chars` = characters of the styled message times `repeat`).",
                 "operationId": "Echo",
                 "requestBody": {
                     "content": {
@@ -458,7 +458,7 @@
                     "retry_after_ms": {
                         "type": "integer",
                         "minimum": 0,
-                        "description": "Milliseconds to wait before retrying (1000).",
+                        "description": "Milliseconds to wait before retrying (1000); also sent as the\n`Retry-After` header, in whole seconds rounded up.",
                         "format": "int64"
                     }
                 },

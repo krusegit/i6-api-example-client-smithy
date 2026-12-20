@@ -8,7 +8,7 @@ pub struct QuotaExceeded {
     pub code: ::std::string::String,
     /// Human-readable message.
     pub message: ::std::string::String,
-    /// Milliseconds to wait before retrying (1000).
+    /// Milliseconds to wait before retrying (1000); also sent as the `Retry-After` header, in whole seconds rounded up.
     pub retry_after_ms: i64,
     pub(crate) meta: ::aws_smithy_types::error::ErrorMetadata,
 }
@@ -18,7 +18,7 @@ impl QuotaExceeded {
         use std::ops::Deref;
         self.code.deref()
     }
-    /// Milliseconds to wait before retrying (1000).
+    /// Milliseconds to wait before retrying (1000); also sent as the `Retry-After` header, in whole seconds rounded up.
     pub fn retry_after_ms(&self) -> i64 {
         self.retry_after_ms
     }
@@ -95,18 +95,18 @@ impl QuotaExceededBuilder {
     pub fn get_message(&self) -> &::std::option::Option<::std::string::String> {
         &self.message
     }
-    /// Milliseconds to wait before retrying (1000).
+    /// Milliseconds to wait before retrying (1000); also sent as the `Retry-After` header, in whole seconds rounded up.
     /// This field is required.
     pub fn retry_after_ms(mut self, input: i64) -> Self {
         self.retry_after_ms = ::std::option::Option::Some(input);
         self
     }
-    /// Milliseconds to wait before retrying (1000).
+    /// Milliseconds to wait before retrying (1000); also sent as the `Retry-After` header, in whole seconds rounded up.
     pub fn set_retry_after_ms(mut self, input: ::std::option::Option<i64>) -> Self {
         self.retry_after_ms = input;
         self
     }
-    /// Milliseconds to wait before retrying (1000).
+    /// Milliseconds to wait before retrying (1000); also sent as the `Retry-After` header, in whole seconds rounded up.
     pub fn get_retry_after_ms(&self) -> &::std::option::Option<i64> {
         &self.retry_after_ms
     }

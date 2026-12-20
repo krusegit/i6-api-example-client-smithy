@@ -34,7 +34,7 @@ namespace I6Example.EchoAlpha.Models
 #else
         public string MessageEscaped { get; set; }
 #endif
-        /// <summary>Milliseconds to wait before retrying (1000).</summary>
+        /// <summary>Milliseconds to wait before retrying (1000); also sent as the`Retry-After` header, in whole seconds rounded up.</summary>
         public long? RetryAfterMs { get; set; }
         /// <summary>
         /// Instantiates a new <see cref="global::I6Example.EchoAlpha.Models.QuotaExceededResponseContent"/> and sets the default values.

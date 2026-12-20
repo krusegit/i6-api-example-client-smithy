@@ -89,7 +89,7 @@ ok   empty pattern -> ResultTooLargeResponseContent: HTTP 422, x-amzn-errortype 
 All checks passed.
 ```
 
-The quota check takes about 3 s (two retries, 1 s and 2 s apart). When the platform is down
+The quota check takes about 2 s (two retries, 1 s apart, as `Retry-After` says). When the platform is down
 (exit code 1), or the CA isn't trusted:
 
 ```
@@ -178,15 +178,24 @@ warn: Kiota.Builder.KiotaBuilder[15504111]
 
 **@retryable: not seen; Kiota retries 429/503/504 by status.** `@retryable` does not survive
 into OpenAPI. Kiota's default `RetryHandler` retries any 429, 503 or 504, including POST
-(`RetryUnprocessedMutationsOnly` is false by default). It waits for `Retry-After` if present
-(by inspection of the Kiota docs) and otherwise `Delay * 2^n` seconds (3, 6, 12 by default);
-it doesn't read `retry_after_ms`. With the defaults, `trigger:quota` was sent 4 times over 21 s,
-and Kiota then threw `AggregateException("Too many retries performed…")` whose inner exceptions
-are plain `ApiException`s, not `QuotaExceededResponseContent`. Retries also add a
-`Retry-Attempt` header. The example passes a per-request `RetryHandlerOption` (Delay 1, MaxRetry
-2) whose `ShouldRetry` delegate counts the attempts and returns false on the last one, so the
+(`RetryUnprocessedMutationsOnly` is false by default). It doesn't read `retry_after_ms`, but the
+platform also sends `Retry-After: 1` with `QuotaExceeded`, and Kiota waits exactly that long
+instead of `Delay * 2^n` seconds (3, 6, 12 by default; a per-request `Delay` is ignored too). With
+the defaults, `trigger:quota` is now sent 4 times over about 3 s, 1 s apart (before the header:
+21 s). When `MaxRetry` runs out, Kiota still throws `AggregateException("Too many retries
+performed…")` whose inner exceptions are plain `ApiException`s, not
+`QuotaExceededResponseContent`, so the default isn't enough for the typed-error demo. Retries also
+add a `Retry-Attempt` header. The example passes a per-request `RetryHandlerOption` (MaxRetry 2)
+whose `ShouldRetry` delegate counts the attempts and returns false on the last one, so the
 response reaches the generated exception. It made 3 attempts, which the proxy log confirms: 3
-POSTs answered 429, about 1 s and 2 s apart.
+POSTs answered 429, 1 s apart. (It used to set `Delay = 1` as well, to keep the 3/6 s default
+waits out of the example; the header made that unnecessary.)
+
+The `Retry-After` and `x-amzn-errortype` response headers are declared in the platform's own
+OpenAPI documents, but not in the Smithy model (intentionally), and this client is generated from
+OpenAPI that smithy-openapi produces from the Smithy model. So neither header is in
+`tools/dotnet/openapi/*.json` or the Kiota client; Kiota's `RetryHandler` reads `Retry-After` from
+the response at run time regardless.
 
 **Enums.** `EchoStyle`, `CaseStyle` and `StepKind` are C# enums with `[EnumMember]` wire names.
 An unknown value in a response becomes `null`, and the raw string is lost (it is not kept in

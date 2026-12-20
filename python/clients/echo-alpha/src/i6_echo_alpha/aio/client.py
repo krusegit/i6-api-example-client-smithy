@@ -60,7 +60,8 @@ class AsyncEchoAlpha(AsyncHttpClient[AsyncConfig]):
         Errors, checked in this order:
 
         - `QuotaExceeded` (429, retryable): `message` is exactly
-          `trigger:quota`; `retry_after_ms` is 1000.
+          `trigger:quota`; `retry_after_ms` is 1000, also sent as the header
+          `Retry-After: 1` (seconds).
         - `ForbiddenWord` (422): a word of `message` (split on non-alphanumeric
           characters, compared case-insensitively) is `forbidden`, `secret` or
           `classified`; `word` is that entry.

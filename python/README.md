@@ -195,9 +195,12 @@ surfaces as `ClientTimeoutError`, which is retry-safe, so it is tried 3 times
   `is_retry_safe=True`, and the default standard strategy makes 3 attempts.
   Because it isn't `throttling: true`, the backoff is the non-throttling one:
   full jitter on a 50 ms base (observed gaps of 32 ms and 82 ms in the proxy
-  log). The body's `retry_after_ms` isn't read; the only server hint the
-  strategy uses is an `x-amz-retry-after` header (milliseconds), which i6
-  doesn't send.
+  log). The body's `retry_after_ms` isn't read, and neither is the
+  `Retry-After: 1` header the platform sends with it: the only server hint
+  the strategy uses is an `x-amz-retry-after` header (milliseconds, parsed in
+  `smithy_aws_core.utils.parse_retry_after`), which i6 doesn't send.
+  Re-measured with the header: 3 attempts within 70–120 ms, and the caught
+  error's `retry_after` is `None`.
 * **Enums:** members are typed `str` in the models, and `EchoStyle`, `CaseStyle`
   and `StepKind` are `StrEnum`s with smithy-core's `UnknownEnumMixin`. An
   unknown value received from the server becomes a synthetic member

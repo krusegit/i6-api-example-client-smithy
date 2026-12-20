@@ -129,15 +129,14 @@ async Task Errors()
         e => (Extra(e, "word") == "secret", $"word={Extra(e, "word")}, {e.MessageEscaped}"));
 
     // QuotaExceeded (429) is @retryable. Kiota's RetryHandler retries 429/503/504 by status (it
-    // does not see @retryable), waits for Retry-After or Delay * 2^n seconds (it does not read
-    // retry_after_ms), and when MaxRetry runs out it throws AggregateException rather than the
-    // generated type. A per-request RetryHandlerOption counts the attempts and returns false on
-    // the last one, so the response reaches the generated QuotaExceeded exception.
+    // does not see @retryable) and waits as long as the platform's Retry-After header says (1 s),
+    // but when MaxRetry runs out it throws AggregateException rather than the generated type. A
+    // per-request RetryHandlerOption counts the attempts and returns false on the last one, so
+    // the response reaches the generated QuotaExceeded exception.
     var attempts = 0;
     const int maxRetries = 2;
     var retry = new RetryHandlerOption
     {
-        Delay = 1,
         MaxRetry = maxRetries,
         ShouldRetry = (_, retries, _) => { attempts = retries + 1; return retries < maxRetries; },
     };

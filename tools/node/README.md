@@ -21,7 +21,7 @@ NODE_EXTRA_CA_CERTS=/path/to/ca.pem npm run fetch-model -- https://localhost:844
 ```
 
 Against `https://localhost:8443` and `http://127.0.0.1:8443` it writes the
-same 24493 bytes that are committed, so `git diff model/` stays empty. When
+same 24614 bytes that are committed, so `git diff model/` stays empty. When
 the platform can't be reached it prints the error code (`ECONNREFUSED`,
 `UNABLE_TO_VERIFY_LEAF_SIGNATURE`, …) and a hint, and exits 1.
 
