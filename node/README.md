@@ -259,8 +259,10 @@ modeled error works over the wire.
 4. **The generated `build` script** is yarn-based by default and uses POSIX
    quoting.
 5. **Generated devDependencies** (`concurrently`, `downlevel-dts`,
-   `premove`, TypeScript 5.8, `@types/node` 20) bring in 3 moderate
-   `npm audit` advisories (`downlevel-dts` → `shelljs` → `glob`,
-   GHSA-c6wh-w8c3-cv3g). None are runtime dependencies.
+   `premove`, TypeScript 5.8, `@types/node` 20) bring in an old `glob`
+   (`downlevel-dts` → `shelljs` 0.8 → `glob` 7, GHSA-c6wh-w8c3-cv3g). None
+   are runtime dependencies. `package.json` overrides `shelljs` to 0.10.0,
+   which uses `fast-glob` instead; `downlevel-dts` works with it, and
+   `npm audit` reports nothing.
 6. **Unknown enum values are typed as known ones** (see Enums), and
    **`Long` loses precision** above 2^53−1.

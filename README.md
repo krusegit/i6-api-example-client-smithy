@@ -158,9 +158,9 @@ To run the platform locally, start `echo-alpha`, `echo-beta` and `i6-api-proxy -
 
 - **smithy-rs:** generic (non-AWS) clients don't retry unless `retry_config` is set. The default
   `rustls` feature also compiles a second, unused legacy HTTP stack (hyper 0.14, rustls 0.21);
-  `default-features = false, features = ["rt-tokio", "default-https-client"]` avoids it (see
-  [`rust/README.md`](rust/README.md)). The output isn't rustfmt/clippy-clean, so the generated
-  crates stay outside the workspace.
+  `default-features = false, features = ["rt-tokio", "default-https-client"]` avoids it; the
+  examples use that (see [`rust/README.md`](rust/README.md)). The output isn't
+  rustfmt/clippy-clean, so the generated crates stay outside the workspace.
 - **smithy-typescript:** HTTP/2 only for event streams (`eventStreamHttp`). For a non-AWS service it
   still sends `x-amz-user-agent`/`amz-sdk-*` headers and reads `AWS_*` settings. The default handler
   has no connect timeout; pass `requestHandler: { connectionTimeout }` if that matters.

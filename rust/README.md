@@ -177,9 +177,10 @@ which an application can't change. There is no `[workspace.lints]`, so
 
    ```toml
    [dependencies]
-   # Default features: the stock HTTPS client (hyper 1 + rustls) and the tokio runtime.
-   i6-echo-alpha = { path = "clients/i6-echo-alpha" }
-   i6-echo-beta = { path = "clients/i6-echo-beta" }
+   # The stock HTTPS client (hyper 1 + rustls 0.23) and the tokio runtime, without
+   # the unused legacy connector that the default `rustls` feature adds.
+   i6-echo-alpha = { path = "clients/i6-echo-alpha", default-features = false, features = ["rt-tokio", "default-https-client"] }
+   i6-echo-beta = { path = "clients/i6-echo-beta", default-features = false, features = ["rt-tokio", "default-https-client"] }
    tokio = { version = "1.54.2", features = ["macros", "rt"] }
    ```
 
@@ -327,6 +328,8 @@ By inspection of the generated code unless marked *observed live*.
   stack wins), and it roughly doubles the HTTP dependency tree (hyper 0.14,
   h2 0.3, rustls 0.21, ring). With
   `default-features = false, features = ["rt-tokio", "default-https-client"]`
-  you get only the stack that's used.
+  (what both examples use) you get only the stack that's used, and the lock
+  file no longer carries rustls 0.21 / rustls-webpki 0.101, which have
+  security advisories.
 - Doc examples in the generated crates reference `hyper_rustls` and the
   deprecated `BehaviorVersion::v2026_11_17()`.
