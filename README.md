@@ -1,31 +1,116 @@
 # i6 API: example clients built from the Smithy model
 
-How to use the i6 API platform when all you have is its **Smithy model** (`GET <base>/smithy.json`).
-The platform's first tier is a typed Rust SDK. This repository covers everyone else: you generate a
-client from the model with official Smithy tooling, then call it.
+Small programs that call the i6 API platform through clients generated from its **Smithy model**
+(`GET <base>/smithy.json`), in Rust, TypeScript, Python and C#. Use them as a starting point when
+there is no i6 SDK for your language: generate a client, then call it.
 
-Each language has **one example file**. Copy it into your project, add the generated client
-package, and run it. Every request/response type, operation call and error type comes from
-generated code. Nothing is hand-written against the wire format, and generated code is never
-edited.
+Each language has one short main file. They all make the same calls: `echo` a message three times,
+`echo` it in capitals, `transform` a text through a list of steps, and catch the typed errors of a
+rejected `echo`.
 
 | Language | Example | Client generator |
 |---|---|---|
-| Rust | [`rust/idiomatic/src/main.rs`](rust/idiomatic/src/main.rs) (298 lines), [`rust/functional/src/main.rs`](rust/functional/src/main.rs) (299) | smithy-rs 0.1.44 (native Smithy) |
-| Node / TypeScript | [`node/main.ts`](node/main.ts) (205) | smithy-typescript 0.56.0 (native Smithy) |
-| Python | [`python/main.py`](python/main.py) (231) | smithy-python, commit `9293f66` (generator 0.7.0; native Smithy, pre-release) |
-| .NET | [`dotnet/example/Program.cs`](dotnet/example/Program.cs) (206) | **Smithy → OpenAPI → Kiota** (smithy-openapi 1.75.1, Kiota 1.40.0) |
+| Rust | [`rust/src/main.rs`](rust/src/main.rs) | smithy-rs 0.1.44 (native Smithy) |
+| Node / TypeScript | [`node/main.ts`](node/main.ts) | smithy-typescript 0.56.0 (native Smithy) |
+| Python | [`python/main.py`](python/main.py) | smithy-python, commit `9293f66` (generator 0.7.0; native Smithy, pre-release) |
+| .NET | [`dotnet/example/Program.cs`](dotnet/example/Program.cs) | **Smithy → OpenAPI → Kiota** (smithy-openapi 1.75.1, Kiota 1.40.0) |
 
 There is no official Smithy code generator for C#, so .NET converts the model to OpenAPI with
 the official `smithy-openapi` plugin and generates the client with Microsoft Kiota; see
 [`dotnet/README.md`](dotnet/README.md).
 
-## What every example does
+## Run
 
-The platform listens on one port: HTTPS (ALPN `h2`, `http/1.1`), cleartext HTTP/1.1 and h2c. The
-model's `aws.protocols#restJson1` trait says `http: ["h2", "http/1.1"]`. Every example uses its
-generated client's **default HTTP stack**, with no transport code of its own, and trusts a
-private CA only through the platform's standard variable:
+Fetch the dependencies and build, once:
+
+```sh
+(cd rust && cargo build)
+(cd node && npm ci && npm run build)
+(cd python && uv sync)
+(cd dotnet && dotnet build example)
+```
+
+Then run. The base URL is `$I6_BASE_URL`, else `https://localhost:8443`; the CA variables are only
+needed if the platform uses a private CA.
+
+```sh
+export I6_BASE_URL=https://localhost:8443
+export SSL_CERT_FILE=/path/to/ca.pem         # Rust, Python, .NET on Linux
+export NODE_EXTRA_CA_CERTS=/path/to/ca.pem   # Node
+
+(cd rust && cargo run)
+(cd node && npm start)
+(cd python && uv run main.py)
+(cd dotnet && dotnet run --project example)
+```
+
+`SSL_CERT_FILE` replaces the system's CA file, so set it after the dependencies are downloaded.
+
+Each program prints:
+
+```text
+hello hello hello
+HELLO I6
+DLROW
+"secret" is not allowed
+```
+
+An error the program doesn't catch, such as an unreachable platform, ends it with the language's
+usual error output and a non-zero exit code.
+
+## What it looks like
+
+An excerpt from each main file. Rust, the typed errors:
+
+```rust
+// Every operation has its own typed errors.
+match alpha.echo().message("top secret plans").send().await {
+    Ok(reply) => println!("{}", reply.message()),
+    Err(err) => match err.into_service_error() {
+        EchoError::ForbiddenWord(e) => println!("{:?} is not allowed", e.word()),
+        EchoError::ValidationError(e) => println!("{}: {}", e.field(), e.reason()),
+        other => return Err(other.into()),
+    },
+}
+```
+
+TypeScript, a list of steps:
+
+```ts
+// Run a text through a list of steps, applied in order.
+const transformed = await beta.transform({
+  text: "hello platform",
+  steps: [
+    { replace: { from: "platform", to: "i6 world" } },
+    { case: { style: CaseStyle.UPPER } },
+    { reverse: {} },
+    { truncate: { max_chars: 5 } },
+  ],
+});
+console.log(transformed.result);
+```
+
+Python, the clients and a first call:
+
+```python
+with EchoAlpha(endpoint_uri=base_url) as alpha, EchoBeta(endpoint_uri=base_url) as beta:
+    # Repeat a message three times.
+    reply = alpha.echo(message="hello ", repeat=3)
+    print(reply.message)
+```
+
+C#, an enum:
+
+```csharp
+// Shout it.
+reply = await alpha.Echo.PostAsync(new() { Message = "hello i6", Style = Alpha.EchoStyle.Shout });
+Console.WriteLine(reply?.Message);
+```
+
+## Transport
+
+The platform listens on one port: HTTPS (ALPN `h2`, `http/1.1`), cleartext HTTP/1.1 and h2c. Every
+example uses its generated client's **default HTTP stack**, with no transport code of its own:
 
 | Language | Private CA | `https://` | `http://` |
 |---|---|---|---|
@@ -34,62 +119,13 @@ private CA only through the platform's standard variable:
 | Python | `SSL_CERT_FILE` | HTTP/1.1 (urllib3) | HTTP/1.1 |
 | .NET | `SSL_CERT_FILE` (Linux) | HTTP/2 (ALPN); Kiota retries go out as HTTP/1.1 | HTTP/1.1 |
 
-Each example takes the base URL from its first argument, else `$I6_BASE_URL`, else
-`https://localhost:8443`, then:
-
-1. `echo` with only `message` (defaults apply), then with `style: shout` (the `EchoStyle` enum);
-2. `transform` with one step of each union variant (`reverse`, `case`, `replace`, `truncate`),
-   printing the result, every applied step (index, kind, output) and the `stats` map;
-3. the typed errors, each caught as a generated type: `ForbiddenWord` (`word`), `QuotaExceeded`
-   (`retry_after_ms` and how many attempts the client's retry strategy made), `ValidationError`
-   (`field`, `reason`) for `repeat: 0` (`repeat`), 17 steps (`steps`) and an empty `replace.from`
-   (`steps[1].replace.from`), and `ResultTooLarge` (`step_index`, `max_chars`);
-4. an error the operation doesn't declare: `info` through a path with an empty segment
-   (`//echo-alpha/info`) gets a `400 ValidationError`, and `info` declares no 400, so each client
-   shows what it does with an unmodeled error (see the findings).
-
-It exits 0 when every check passes and non-zero on a mismatch or when the platform is
-unreachable (one-line error). All five were run against a live platform (commit `348403c`) over
-`https://` and `http://` (exit 0) and against a port with nothing listening (exit 1).
-
-```rust
-// Rust (smithy-rs): stock hyper + rustls client
-let alpha = i6_echo_alpha::Client::from_conf(i6_echo_alpha::Config::builder()
-    .behavior_version(BehaviorVersion::latest()).endpoint_url(&base_url)
-    .retry_config(RetryConfig::standard()).build());
-match alpha.echo().message("top Secret plan").send().await.expect_err("accepted").into_service_error() {
-    EchoError::ForbiddenWord(e) => println!("word={}", e.word()),
-    other => panic!("{other:?}"),
-}
-```
-```ts
-// Node (smithy-typescript)
-const beta = new EchoBeta({ endpoint: baseUrl });
-const out = await beta.transform({ text: "Hello, i6 world", steps: [{ reverse: {} }, { case: { style: CaseStyle.UPPER } }] });
-```
-```python
-# Python (smithy-python)
-alpha = EchoAlpha(endpoint_uri=base_url)
-try:
-    alpha.echo(EchoInput(message="trigger:quota"))
-except QuotaExceeded as err:
-    print(err.retry_after_ms)
-```
-```csharp
-// .NET (Kiota): one exception class per status, and now one status per error shape
-try { await alpha.Echo.PostAsync(new() { Message = "top Secret plan" }); }
-catch (Alpha.ForbiddenWordResponseContent e) { Console.WriteLine(e.Word); }
-```
-
-Each language README has the full walkthrough, sample output and copy-into-your-project steps.
-
 ## Repository layout
 
 ```
 model/   i6-api.smithy.json: the served model, byte for byte (compact JSON, one line)
          + the Gradle build that runs the Smithy generators (codegen/<generator>/smithy-build.json)
 rust/ node/ python/ dotnet/
-         only what your own project would contain: manifest, lockfile, the example file,
+         only what your own project would contain: manifest, lockfile, the main file,
          the generated client package(s) under clients/, README
 tools/<lang>/
          maintenance tooling: fetch-model (GET <base>/smithy.json with the language's default
@@ -114,8 +150,9 @@ To run the platform locally, start `echo-alpha`, `echo-beta` and `i6-api-proxy -
 
 ## Findings per generator
 
-"Live" = observed against the platform; "code" = read from the generated code or generator; "offline"
-= tested against a stub or by feeding the generated deserializer. **Changed** marks what platform
+How the generated clients behave, mostly beyond what the example programs use. "Live" = observed
+against the platform; "code" = read from the generated code or generator; "offline" = tested
+against a stub or by feeding the generated deserializer. **Changed** marks what platform
 commit `348403c` changed: every operation now has at most one error type per HTTP status
 (`BadRequest` folded into `ValidationError`; `OutputTooLarge`, `TooManySteps` and `EmptyPattern`
 gone). The `Retry-After` header on `QuotaExceeded` (since `c0defc9`) is unchanged.
@@ -137,7 +174,7 @@ gone). The `Retry-After` header on `QuotaExceeded` (since `c0defc9`) is unchange
 | **Transport** | Offers ALPN `h2, http/1.1` (fixed in the HTTP library); HTTP/1.1 on `http://` | `NodeHttpHandler`: HTTP/1.1 on both | urllib3: HTTP/1.1 on both | `HttpClient` HTTP/2 via ALPN, HTTP/1.1 on `http://` |
 | **Reads restJson1 `http` list** | No | No; it switches to `NodeHttp2Handler` only for `eventStreamHttp: ["h2"]` (generator bytecode) | No (copied into `schemas.py`, unused) | No (OpenAPI can't express it) |
 | **CA trust** | `SSL_CERT_FILE` (rustls-native-certs) | `NODE_EXTRA_CA_CERTS` | `SSL_CERT_FILE` (OpenSSL); `REQUESTS_CA_BUNDLE` ignored | `SSL_CERT_FILE` |
-| **Workarounds in the example** | None for transport. A small public interceptor counts attempts | None | None. A public interceptor counts attempts | `unionStrategy: "structure"` (still needed, re-checked); a per-request `RetryHandlerOption` (`MaxRetry`, `ShouldRetry`) to get the generated exception instead of `AggregateException` (still needed, re-checked). **Changed: removed** reading `x-amzn-errortype` + `AdditionalData` for the colliding errors |
+| **Workarounds** | None | None | None | `unionStrategy: "structure"` (still needed, re-checked). To catch `QuotaExceeded` as the generated exception instead of `AggregateException`, pass a per-request `RetryHandlerOption` (`MaxRetry`, `ShouldRetry`); the example does not catch it |
 
 ### Caused by the served model
 
@@ -152,8 +189,7 @@ gone). The `Retry-After` header on `QuotaExceeded` (since `c0defc9`) is unchange
      three).
    - smithy-openapi no longer has conflicts to resolve, so `onErrorStatusConflict` is moot: every
      response is a single `$ref`, and Kiota generates one exception class per error shape with
-     typed properties (live). The .NET example's old workaround, reading `x-amzn-errortype` and
-     `AdditionalData` to tell the colliding shapes apart, is removed.
+     typed properties (live).
 2. **The old error-code fallback finding is resolved.** The body `code` is now the shape name
    (`"code":"ValidationError"`), so a client without the header still picks the right type
    (smithy-typescript, offline).
@@ -178,9 +214,9 @@ gone). The `Retry-After` header on `QuotaExceeded` (since `c0defc9`) is unchange
    an error the operation's generated code doesn't model. The four generators handle it four ways
    (table above): smithy-typescript still types it, smithy-rs keeps the code and the decoded shape
    behind its catch-all, smithy-python and Kiota keep only the status and the code (Kiota: from the
-   header) and drop the body members. The examples trigger it through the generated clients only:
+   header) and drop the body members. To trigger it with a generated client, use
    a base URL ending in `//` (smithy-rs, smithy-typescript and smithy-python drop one trailing `/`,
-   so a single one is harmless), and for Kiota, which strips every trailing `/` from `BaseUrl`, the
+   so a single one is harmless) or, for Kiota, which strips every trailing `/` from `BaseUrl`, the
    generated request builder's `WithUrl`.
 
 ### Generator and tooling quirks (not the platform's fault)
@@ -188,8 +224,8 @@ gone). The `Retry-After` header on `QuotaExceeded` (since `c0defc9`) is unchange
 - **smithy-rs:** generic (non-AWS) clients don't retry unless `retry_config` is set. The default
   `rustls` feature also compiles a second, unused legacy HTTP stack (hyper 0.14, rustls 0.21);
   `default-features = false, features = ["rt-tokio", "default-https-client"]` avoids it; the
-  examples use that (see [`rust/README.md`](rust/README.md)). The output isn't
-  rustfmt/clippy-clean, so the generated crates stay outside the workspace.
+  example does that (see [`rust/README.md`](rust/README.md)). The output isn't
+  rustfmt/clippy-clean, so the generated crates are plain path dependencies.
 - **smithy-typescript:** HTTP/2 only for event streams (`eventStreamHttp`). For a non-AWS service it
   still sends `x-amz-user-agent`/`amz-sdk-*` headers and reads `AWS_*` settings. The default handler
   has no connect timeout; pass `requestHandler: { connectionTimeout }` if that matters.

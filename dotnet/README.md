@@ -6,44 +6,19 @@
 > OpenAPI generator. The only input is the Smithy model the platform serves
 > (`model/i6-api.smithy.json`). [Why](#why-smithy--openapi)
 
-The whole example is [`example/Program.cs`](example/Program.cs) (206 lines). It uses Kiota's
-default `HttpClient` and middleware, with nothing transport-specific. Its core:
+[`example/Program.cs`](example/Program.cs) calls the platform through those clients, using Kiota's
+default `HttpClient` and middleware:
 
 ```csharp
+var baseUrl = Environment.GetEnvironmentVariable("I6_BASE_URL") ?? "https://localhost:8443";
 using var adapter = new DefaultRequestAdapter(new AnonymousAuthenticationProvider()) { BaseUrl = baseUrl };
 var alpha = new EchoAlphaClient(adapter).EchoAlpha;
 var beta = new EchoBetaClient(adapter).EchoBeta;
 
-var reply = await alpha.Echo.PostAsync(new() { Message = "hello i6 ", Repeat = 2, Style = Alpha.EchoStyle.Shout });
-
-var result = await beta.Transform.PostAsync(new()
-{
-    Text = "Hello, i6 world",
-    Steps =
-    [
-        new() { Reverse = new() },
-        new() { Case = new() { Style = Beta.CaseStyle.Upper } },
-        new() { Replace = new() { From = "O", To = "0" } },
-        new() { Truncate = new() { MaxChars = 8 } },
-    ],
-});
-
-try
-{
-    await alpha.Echo.PostAsync(new() { Message = "hello i6", Repeat = 0 });
-}
-catch (Alpha.ValidationErrorResponseContent e)   // the generated exception for HTTP 400 on echo
-{
-    Console.WriteLine($"{e.Code}: {e.Field} {e.Reason}");   // ValidationError: repeat must be at least 1, got 0
-}
+// Repeat a message three times.
+var reply = await alpha.Echo.PostAsync(new() { Message = "hello ", Repeat = 3 });
+Console.WriteLine(reply?.Message);
 ```
-
-The full file also calls echo with only `message` (printing the JSON Kiota sends), prints every
-applied step and the `stats` map, and catches ForbiddenWord (`Word`), QuotaExceeded
-(`RetryAfterMs`), ValidationError (`Field`, `Reason`: repeat 0, 17 steps, an empty `replace.from`)
-and ResultTooLarge (`StepIndex`, `MaxChars`), each as its own generated exception type, plus an
-error the operation doesn't declare, which arrives as a plain `ApiException`. It checks every
-answer (`ok`/`FAIL` per line) and exits 1 if a check fails or the platform can't be reached.
 
 ## Use it in your own project
 
@@ -51,7 +26,7 @@ answer (`ok`/`FAIL` per line) and exits 1 if a check fails or the platform can't
 dotnet new console -n MyApp
 cp example/Program.cs MyApp/Program.cs
 dotnet add MyApp reference clients/I6Example.Clients.csproj   # or copy clients/ into your repo first
-dotnet run --project MyApp -- https://localhost:8443
+dotnet run --project MyApp
 ```
 
 `clients/I6Example.Clients.csproj` is a class library holding both generated clients
@@ -61,44 +36,27 @@ so you don't add any packages yourself.
 
 ## Run
 
-Needs the .NET 10 SDK. The base URL is the first argument, else `$I6_BASE_URL`, else
-`https://localhost:8443`. If the platform's certificate comes from a private CA, point the
-standard `SSL_CERT_FILE` variable at the CA bundle; .NET on Linux reads it. Nothing in the code
-loads a CA or turns verification off. (On Windows and macOS, add the CA to the OS trust store.)
+Needs the .NET 10 SDK. The base URL is `$I6_BASE_URL`, else `https://localhost:8443`. If the
+platform's certificate comes from a private CA, point the standard `SSL_CERT_FILE` variable at the
+CA bundle; .NET on Linux reads it. (On Windows and macOS, add the CA to the OS trust store.)
 
 ```sh
-SSL_CERT_FILE=/path/to/ca.pem dotnet run --project example -- https://localhost:8443
-dotnet run --project example -- http://127.0.0.1:8443   # cleartext works too
+dotnet build example
+SSL_CERT_FILE=/path/to/ca.pem dotnet run --project example             # https://localhost:8443
+I6_BASE_URL=http://localhost:8443 dotnet run --project example         # another base URL
 ```
 
-```
-     sending {"message":"hello i6","repeat":1}
-ok   echo (defaults): "hello i6" repeated 1, style Plain, served by echo-alpha (33f8a6cb06559365cb36f72509f6fb83)
-ok   echo (shout, repeat 2): "HELLO I6 HELLO I6 " repeated 2, style Shout
-ok   transform: "DLR0W 6I", served by echo-beta
-ok   applied steps: 4
-ok     step 0: Reverse (step echoed as reverse) -> "dlrow 6i ,olleH"
-ok     step 1: Case (step echoed as case) -> "DLROW 6I ,OLLEH"
-ok     step 2: Replace (step echoed as replace) -> "DLR0W 6I ,0LLEH"
-ok     step 3: Truncate (step echoed as truncate) -> "DLR0W 6I"
-ok   stats: chars_in=15 (Decimal), chars_out=8 (Decimal), steps=4 (Decimal)
-ok   forbidden word -> ForbiddenWordResponseContent: HTTP 422: word=secret, the message contains the forbidden word `secret`
-ok   quota -> QuotaExceededResponseContent: HTTP 429: retry_after_ms=1000, 3 attempts in 2.1 s
-ok   repeat 0 -> ValidationErrorResponseContent: HTTP 400: field=repeat, reason=must be at least 1, got 0
-ok   17 steps -> ValidationErrorResponseContent: HTTP 400: field=steps, reason=must have at most 16 items
-ok   empty pattern -> ValidationErrorResponseContent: HTTP 400: field=steps[1].replace.from, reason=must be at least 1 characters long
-ok   result too large -> ResultTooLargeResponseContent: HTTP 422: step_index=1, max_chars=10000
-ok   unknown error -> ApiException: HTTP 400, x-amzn-errortype ValidationError: The server returned an unexpected status code and no error factory is registered for this code: 400
-All checks passed.
+It prints:
+
+```text
+hello hello hello
+HELLO I6
+DLROW
+"secret" is not allowed
 ```
 
-The quota check takes about 2 s (two retries, 1 s apart, as `Retry-After` says). When the platform is down
-(exit code 1), or the CA isn't trusted:
-
-```
-cannot reach the i6 platform at https://localhost:38499: Connection refused (localhost:38499)
-cannot reach the i6 platform at https://localhost:8443: The SSL connection could not be established, see inner exception. (The remote certificate is invalid because of errors in the certificate chain: PartialChain)
-```
+An exception the program doesn't catch, such as `HttpRequestException` when the platform is down or
+the CA isn't trusted, ends it with a stack trace and a non-zero exit code (134 on Linux).
 
 Both projects use the stock `dotnet new` settings plus `RestorePackagesWithLockFile` and
 `TreatWarningsAsErrors`, so `packages.lock.json` pins every package. The generated code builds
@@ -146,7 +104,8 @@ a header-aware C# client.
 
 ## Findings
 
-Observed live against the platform unless marked "by inspection" (of the generated code or of
+How the generated clients behave, mostly beyond what `Program.cs` uses. Observed live against the
+platform unless marked "by inspection" (of the generated code or of
 the OpenAPI documents).
 
 **Typed errors: one exception class per error shape.** Every error shape is a generated
@@ -165,12 +124,8 @@ class (by inspection of `tools/dotnet/openapi/*.json` and the generated request 
 | transform | 422 | ResultTooLarge | `ResultTooLargeResponseContent` | `StepIndex` 1, `MaxChars` 10000 |
 | reverse | 400 | ValidationError | `ValidationErrorResponseContent` | (by inspection) |
 
-All of them also have `Code` (the body's `code`, the error's name) and `MessageEscaped`. The
-example no longer reads `x-amzn-errortype` or `AdditionalData` to tell errors apart; before, the
-platform had two or three shapes on echo 400/422 and transform 400/422, smithy-openapi silently
-kept one per status, and the example had to catch a neighbour's class (`BadRequest`,
-`OutputTooLarge`, `TooManySteps`) and dispatch on the header. smithy-openapi's
-`onErrorStatusConflict` setting no longer matters, since there are no conflicts.
+All of them also have `Code` (the body's `code`, the error's name) and `MessageEscaped`.
+smithy-openapi's `onErrorStatusConflict` setting doesn't matter, since there are no conflicts.
 
 **Undeclared errors: a plain `ApiException`.** A status the operation doesn't declare has no
 generated class, so Kiota throws `ApiException` itself, with `ResponseStatusCode` and
@@ -178,10 +133,9 @@ generated class, so Kiota throws `ApiException` itself, with `ResponseStatusCode
 `The server returned an unexpected status code and no error factory is registered for this
 code: 400`. The live trigger: `info` declares no 400, and the platform answers a path with an
 empty segment (`/echo-alpha//info`) with a 400 ValidationError. A base URL ending in `/` doesn't
-produce that path here: Kiota's adapter trims a trailing `/` from `BaseUrl` (which is also why the
-example no longer trims it), so `https://localhost:8443/` works like `https://localhost:8443`. The
-example sends it with the generated builder's `WithUrl` instead
-(`alpha.Info.WithUrl($"{adapter.BaseUrl}/echo-alpha//info").GetAsync()`).
+produce that path here: Kiota's adapter trims a trailing `/` from `BaseUrl`, so
+`https://localhost:8443/` works like `https://localhost:8443`. It takes the generated builder's
+`WithUrl` (`alpha.Info.WithUrl($"{adapter.BaseUrl}/echo-alpha//info").GetAsync()`).
 
 **@retryable: not seen; Kiota retries 429/503/504 by status.** `@retryable` does not survive
 into OpenAPI. Kiota's default `RetryHandler` retries any 429, 503 or 504, including POST
@@ -193,12 +147,10 @@ Re-checked with Microsoft.Kiota.Bundle 2.2.0 and no `RetryHandlerOption` (with a
 4 times over about 3 s, 1 s apart (the retries carry `Retry-Attempt: 1..3`), and then Kiota throws
 `AggregateException("Too many retries performed. More than 3 retries encountered…")` whose four
 inner exceptions are plain `ApiException`s (status 429, with the response headers and the body
-in `Message`), not `QuotaExceededResponseContent`. So the default still isn't enough for the
-typed-error demo, and the example keeps its one workaround: a per-request `RetryHandlerOption`
-(MaxRetry 2) whose `ShouldRetry` delegate counts the attempts and returns false on the last one,
-so the response reaches the generated exception. It makes 3 attempts in about 2 s. (Setting
-`MaxRetry = 0` or a `ShouldRetry` that always returns false would give the typed exception on the
-first attempt.)
+in `Message`), not `QuotaExceededResponseContent`. To catch the generated exception, pass a
+per-request `RetryHandlerOption` whose `ShouldRetry` returns false on the last attempt, so that
+response reaches it (`MaxRetry = 2` made 3 attempts in about 2 s), or set `MaxRetry = 0` to get it on
+the first attempt. The example doesn't do either.
 
 The `Retry-After` and `x-amzn-errortype` response headers are declared in the platform's own
 OpenAPI documents, but not in the Smithy model (intentionally; only the documentation text
@@ -221,8 +173,7 @@ properties: every entry is in `AdditionalData`, typed `object` and holding `deci
 **Defaults.** `repeat` (`default: 1`) is set in the generated constructor, so it is always sent:
 `{"message":"hello i6","repeat":1}`. `style` (`default: "plain"`) is not: smithy-openapi writes it
 as `allOf: [$ref EchoStyle, {default: plain}]`, which Kiota doesn't turn into an initializer, so
-`style` is omitted and the server applies its default (by inspection; the sent JSON is printed
-live).
+`style` is omitted and the server applies its default (by inspection).
 
 **Nullability and constraints.** Every generated property is nullable (`string?`, `long?`,
 `EchoStyle?`); `required` isn't enforced. `@range` and `@length` are not checked client-side

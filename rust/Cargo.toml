@@ -1,7 +1,10 @@
-# Two versions of the same example, sharing one lockfile and the generated clients.
-# `clients/` is excluded: the generated crates are plain path dependencies, so
-# workspace commands (clippy, fmt) never lint or reformat generated code.
-[workspace]
-members = ["idiomatic", "functional"]
-exclude = ["clients"]
-resolver = "3"
+[package]
+name = "i6-example"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+i6-echo-alpha = { path = "clients/i6-echo-alpha", default-features = false, features = ["behavior-version-latest", "default-https-client", "rt-tokio"] }
+i6-echo-beta = { path = "clients/i6-echo-beta", default-features = false, features = ["behavior-version-latest", "default-https-client", "rt-tokio"] }
+tokio = { version = "1.54.2", features = ["macros", "rt-multi-thread"] }

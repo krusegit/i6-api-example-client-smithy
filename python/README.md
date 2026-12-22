@@ -1,77 +1,37 @@
 # Python example: i6 API via smithy-python
 
-[`main.py`](main.py) (231 lines) is the whole example. It calls `echo-alpha` and
-`echo-beta` through the i6 proxy using clients that
+[`main.py`](main.py) calls the i6 platform through clients that
 [smithy-python](https://github.com/smithy-lang/smithy-python) generated from the
-platform's Smithy model (`clients/echo-alpha`, `clients/echo-beta`). Every input,
-output and error type comes from the generated packages. The clients use their
-default transport, so there is no HTTP code in the example. Its core:
+platform's Smithy model (`clients/echo-alpha`, `clients/echo-beta`).
 
 ```python
-from i6_echo_alpha.client import EchoAlpha
-from i6_echo_alpha.models import EchoInput, EchoStyle, ForbiddenWord, QuotaExceeded
-from i6_echo_beta.client import EchoBeta
-from i6_echo_beta.models import (Case, CaseStyle, Replace, ResultTooLarge, ReverseStruct,
-    TransformInput, TransformUnionCase, TransformUnionReplace, TransformUnionReverse,
-    TransformUnionTruncate, Truncate, ValidationError)
-from smithy_core.interceptors import Interceptor, RequestContext
+base_url = os.environ.get("I6_BASE_URL", "https://localhost:8443")
 
+with EchoAlpha(endpoint_uri=base_url) as alpha, EchoBeta(endpoint_uri=base_url) as beta:
+    # Repeat a message three times.
+    reply = alpha.echo(message="hello ", repeat=3)
+    print(reply.message)
 
-class AttemptCounter(Interceptor[Any, Any, Any, Any]):
-    """Counts transport attempts, so retries made by the client are visible."""
+    # Shout it.
+    reply = alpha.echo(message="hello i6", style=EchoStyle.SHOUT)
+    print(reply.message)
 
-    def __init__(self) -> None:
-        self.attempts = 0
-
-    def read_before_attempt(self, context: RequestContext[Any, Any]) -> None:
-        self.attempts += 1
-
-
-counter = AttemptCounter()
-alpha = EchoAlpha(endpoint_uri=base_url, interceptors=[counter])
-beta = EchoBeta(endpoint_uri=base_url)
-with alpha, beta:
-    reply = alpha.echo(EchoInput(message="hello i6"))  # repeat=1, style="plain" by default
-    reply = alpha.echo(EchoInput(message="hello i6 ", repeat=2, style=EchoStyle.SHOUT))
-
-    out = beta.transform(TransformInput(text="Hello, i6 world", steps=[
-        TransformUnionReverse(ReverseStruct()),
-        TransformUnionCase(Case(style=CaseStyle.UPPER)),
-        TransformUnionReplace(Replace(from_="O", to="0")),
-        TransformUnionTruncate(Truncate(max_chars=8)),
-    ]))
-    for applied in out.applied:                  # step_index, kind (StepKind), step, output
-        print(applied.step_index, applied.kind, applied.output)
-    print(out.result, out.stats)                 # DLR0W 6I {'chars_in': 15, ...}
-
-    try:
-        alpha.echo(EchoInput(message="top Secret plan"))
-    except ForbiddenWord as err:                 # generated error class
-        print(err.word)                          # secret
-    try:
-        alpha.echo(EchoInput(message="trigger:quota"))
-    except QuotaExceeded as err:                 # @retryable: raised after 3 attempts
-        print(err.retry_after_ms, counter.attempts)
-    try:
-        seventeen = [TransformUnionReverse(ReverseStruct())] * 17
-        beta.transform(TransformInput(text="abc", steps=seventeen))
-    except ValidationError as err:               # i6_echo_beta's own ValidationError
-        print(err.field, err.reason)             # steps  must have at most 16 items
-    try:
-        beta.transform(TransformInput(text="x" * 10, steps=[
-            TransformUnionReplace(Replace(from_="x", to="y" * 64)),
-            TransformUnionReplace(Replace(from_="y", to="z" * 64)),
-        ]))
-    except ResultTooLarge as err:
-        print(err.step_index, err.max_chars)     # 1 10000
+    # Run a text through a list of steps, applied in order.
+    transformed = beta.transform(
+        text="hello platform",
+        steps=[
+            {"replace": {"from_": "platform", "to": "i6 world"}},
+            {"case": {"style": CaseStyle.UPPER}},
+            {"reverse": {}},
+            {"truncate": {"max_chars": 5}},
+        ],
+    )
+    print(transformed.result)
 ```
 
-The full file also checks `ValidationError` for `repeat=0` and for an empty
-`replace.from`, and an error the operation doesn't model: with a base URL ending
-in `//`, `info` is sent as `GET //echo-alpha/info`, the proxy answers 400
-`ValidationError`, and `Info` declares no 400, so the client raises a plain
-`smithy_core.exceptions.CallError` (see [Findings](#findings)). It prints
-`PASS`/`FAIL` per check and turns a failed call into a one-line error.
+Operations take their members as keyword arguments, with plain dicts for nested
+structures and unions. The generated model classes (`EchoInput`,
+`TransformUnionReplace`, ...) work too.
 
 ## Use it in your own project
 
@@ -109,53 +69,23 @@ in `//`, `info` is sent as `GET //echo-alpha/info`, the proxy answers 400
 ## Run
 
 ```sh
-uv run main.py                                   # $I6_BASE_URL, else https://localhost:8443
-SSL_CERT_FILE=/path/to/ca.pem uv run main.py https://localhost:8443
-uv run main.py http://127.0.0.1:8443            # cleartext HTTP/1.1
+uv sync
+SSL_CERT_FILE=/path/to/ca.pem uv run main.py            # https://localhost:8443
+I6_BASE_URL=http://localhost:8443 uv run main.py        # another base URL
 ```
 
-Exit codes:
-
-* `0`: all 12 checks passed.
-* `1`: a check failed, an expected error didn't happen, or a call failed
-  (platform down, TLS failure, unexpected response).
-* `2`: bad arguments.
-
-Live output (`https://localhost:8443` and `http://127.0.0.1:8443` print the same,
-except for the retry timing, which is random):
+`SSL_CERT_FILE` is only needed for a private CA. It prints:
 
 ```text
-PASS  echo: 'hello i6' x1 style=plain
-PASS  echo shout: 'HELLO I6 HELLO I6 ' x2 style=shout
-PASS  ForbiddenWord: word=secret
-PASS  QuotaExceeded: retry_after_ms=1000 attempts=3 in 97 ms (gaps [10, 81] ms)
-PASS  ValidationError: field=repeat reason=must be at least 1, got 0
-PASS  transform: 'DLR0W 6I'
-      step 0 reverse  -> 'dlrow 6i ,olleH'
-      step 1 case     -> 'DLROW 6I ,OLLEH'
-      step 2 replace  -> 'DLR0W 6I ,0LLEH'
-      step 3 truncate -> 'DLR0W 6I'
-PASS  applied: 4 steps, each with kind, step and output
-PASS  stats: {'chars_in': 15, 'chars_out': 8, 'steps': 4}
-PASS  ValidationError: field=steps reason=must have at most 16 items
-PASS  ValidationError: field=steps[1].replace.from reason=must be at least 1 characters long
-PASS  ResultTooLarge: step_index=1 max_chars=10000
-PASS  unknown error: CallError status=400 code=ValidationError fault=client attempts=1
-      message: Unknown error for operation i6.echo_alpha#Info - status: 400 - id: i6.echo_alpha#ValidationError - reason: 400
-All 12 checks passed.
+hello hello hello
+HELLO I6
+DLROW
+"secret" is not allowed
 ```
 
-Platform down (`https://localhost:38499`, exit 1, about 0.4 s):
-
-```text
-error: calling i6 at https://localhost:38499 failed: ClientTimeoutError: A timeout error occurred (NewConnectionError: HTTPSConnection(host='localhost', port=38499): Failed to establish a new connection: [Errno 111] Connection refused).
-```
-
-Without `SSL_CERT_FILE` against the dev CA (exit 1):
-
-```text
-error: calling i6 at https://localhost:8443 failed: SmithyError: [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: unable to get local issuer certificate (_ssl.c:1029)
-```
+An error the program doesn't catch ends it with a traceback and exit code 1:
+`ClientTimeoutError` when nothing is listening, `SmithyError` with
+`CERTIFICATE_VERIFY_FAILED` when the CA isn't trusted.
 
 ## Regenerate the clients / refresh the model
 
@@ -200,6 +130,8 @@ surfaces as `ClientTimeoutError`, which is retry-safe, so it is tried 3 times
 
 ## Findings
 
+How the generated clients behave, mostly beyond what `main.py` uses.
+
 * **Typed errors:** one class per error shape, generated per package: alpha has
   `ForbiddenWord` and `QuotaExceeded`; beta has `ResultTooLarge`. The `i6`
   platform errors (`ValidationError` and so on) are generated into each
@@ -220,7 +152,7 @@ surfaces as `ClientTimeoutError`, which is retry-safe, so it is tried 3 times
 * **@retryable:** honoured. The generated `QuotaExceeded` has
   `is_retry_safe=True`, and the default standard strategy makes 3 attempts.
   Because it isn't `throttling: true`, the backoff is the non-throttling one:
-  full jitter on a 50 ms base (over eleven runs, timed by the interceptor:
+  full jitter on a 50 ms base (over eleven runs, timed by an interceptor:
   gaps of 5–94 ms between attempts, all 3 attempts within 40–150 ms). The
   body's `retry_after_ms` isn't read, and neither is the `Retry-After: 1`
   header the platform sends with it: the only server hint the strategy uses

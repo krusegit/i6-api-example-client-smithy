@@ -99,7 +99,7 @@ fn generate(root: &Path) -> Result<(), String> {
     if !status.success() {
         return Err(format!("gradlew :rust:smithyBuild failed ({status})"));
     }
-    // Check every output first: Cargo cannot load the rust/ workspace while a client crate is missing.
+    // Check every output first: Cargo cannot load the rust/ package while a client crate is missing.
     let outputs: Vec<(PathBuf, PathBuf)> = CRATES
         .iter()
         .map(|(projection, name)| {

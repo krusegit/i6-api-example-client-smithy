@@ -1,60 +1,21 @@
 # i6 API example client: Node.js / TypeScript (Smithy)
 
-The whole example is one file, [`main.ts`](main.ts) (205 lines). Its core:
-
-```ts
-import { EchoAlpha, EchoStyle, QuotaExceeded } from "@i6-example/echo-alpha-client";
-import { CaseStyle, EchoBeta, ResultTooLarge, type TransformUnion } from "@i6-example/echo-beta-client";
-
-// Default HTTP stack; a private CA is trusted through NODE_EXTRA_CA_CERTS.
-const alpha = new EchoAlpha({ endpoint: baseUrl });
-const beta = new EchoBeta({ endpoint: baseUrl });
-
-const shout = await alpha.echo({ message: "hello i6 ", repeat: 2, style: EchoStyle.SHOUT });
-// shout.message === "HELLO I6 HELLO I6 ", shout.style === "shout"
-
-const steps: TransformUnion[] = [
-  { reverse: {} },
-  { case: { style: CaseStyle.UPPER } },
-  { replace: { from: "O", to: "0" } },
-  { truncate: { max_chars: 8 } },
-];
-const out = await beta.transform({ text: "Hello, i6 world", steps });
-// out.result === "DLR0W 6I"; out.applied[i] = { step_index, kind, step, output }
-// out.stats: Record<string, number> = { chars_in: 15, chars_out: 8, steps: 4 }
-
-try {
-  await alpha.echo({ message: "trigger:quota" });
-} catch (err) {
-  if (!(err instanceof QuotaExceeded)) throw err;
-    console.log(err.retry_after_ms, err.$metadata.attempts, err.$metadata.totalRetryDelay); // 1000 3 2842
-}
-
-const growing: TransformUnion[] = [
-  { replace: { from: "x", to: "y".repeat(64) } },
-  { replace: { from: "y", to: "z".repeat(64) } },
-];
-try {
-  await beta.transform({ text: "x".repeat(10), steps: growing });
-} catch (err) {
-  if (!(err instanceof ResultTooLarge)) throw err;
-  console.log(err.step_index, err.max_chars); // 1 10000
-}
-```
-
-The full file also sends `echo` with only `message` (server-side defaults),
-checks the typed errors `ForbiddenWord` (`word`) and `ValidationError`
-(`field`, `reason`: `repeat` 0, 17 transform steps, an empty `replace.from`),
-and calls `info` through `<base>//` to get an error the operation does not
-declare (see [Typed errors](#how-the-generated-client-behaves)). It prints
-one `PASS`/`FAIL` line per check.
-
-The client classes, input/output types, enums, unions and error classes all
-come from [smithy-typescript](https://github.com/smithy-lang/smithy-typescript),
-which generates them from the platform's Smithy model
+[`main.ts`](main.ts) calls the i6 platform through clients that
+[smithy-typescript](https://github.com/smithy-lang/smithy-typescript) generated
+from the platform's Smithy model
 ([`../model/i6-api.smithy.json`](../model/i6-api.smithy.json), as served at
 `GET <base>/smithy.json`). The generated packages are in `clients/` and are
 never edited.
+
+```ts
+const endpoint = process.env.I6_BASE_URL ?? "https://localhost:8443";
+const alpha = new EchoAlpha({ endpoint });
+const beta = new EchoBeta({ endpoint });
+
+// Repeat a message three times.
+const repeated = await alpha.echo({ message: "hello ", repeat: 3 });
+console.log(repeated.message);
+```
 
 ## Use it in your own project
 
@@ -90,73 +51,34 @@ pinned by one `package-lock.json`.
 
 ## Run
 
-From this directory. Works in cmd.exe, PowerShell and POSIX shells (the
-`VAR=value` prefix is POSIX; elsewhere set the variable first).
+From this directory:
 
 ```sh
-npm ci                                       # exact locked versions
-npm run build                                # compile the generated packages (once, and after regenerating)
-npm run typecheck                            # tsc, stock strict, no emit
-NODE_EXTRA_CA_CERTS=/path/to/ca.pem node main.ts https://localhost:8443
+npm ci                    # exact locked versions
+npm run build             # compile the generated packages (once, and after regenerating)
+npm run typecheck         # tsc, strict, no emit
+NODE_EXTRA_CA_CERTS=/path/to/ca.pem npm start
 ```
+
+The base URL is `$I6_BASE_URL`, else `https://localhost:8443`.
+`NODE_EXTRA_CA_CERTS` is only needed if the platform's certificate is signed by
+a private CA; Node reads it once at startup. (The `VAR=value` prefix is for POSIX
+shells; elsewhere set the variable first.) It prints:
+
+```text
+hello hello hello
+HELLO I6
+DLROW
+"secret" is not allowed
+```
+
+An error the program doesn't catch ends it with a stack trace and exit code 1:
+`ECONNREFUSED` when nothing is listening (after 3 attempts),
+`UNABLE_TO_VERIFY_LEAF_SIGNATURE` when the CA isn't trusted (not retried).
 
 Node 24 runs `main.ts` directly by stripping types, so there is no build
 step for the example itself. `tsconfig.json` sets `verbatimModuleSyntax` and
 `erasableSyntaxOnly`, so `tsc` rejects anything stripping can't handle.
-
-The base URL comes from the first argument, else `$I6_BASE_URL`, else
-`https://localhost:8443`. If the platform's certificate is signed by a
-private CA, point Node's standard variable `NODE_EXTRA_CA_CERTS` at the CA's
-PEM file. Node reads it once at startup; nothing in `main.ts` loads
-certificates or turns off verification. Exit codes:
-
-- `0`: every check passed.
-- `1`: a check failed, an unexpected error occurred, or the platform could
-  not be reached (one line: the URL with the error code, e.g.
-  `ECONNREFUSED` or `UNABLE_TO_VERIFY_LEAF_SIGNATURE`; no stack trace).
-- `2`: bad arguments.
-
-Output against the live platform (`https://localhost:8443`, exit 0, 3.3 s,
-most of it the retried `QuotaExceeded`; `http://127.0.0.1:8443` gives the
-same):
-
-```text
-echo: "hello i6" x1 style=plain
-  PASS echo defaults
-echo: "HELLO I6 HELLO I6 " x2 style=shout
-  PASS echo shout
-ForbiddenWord: word=secret (the message contains the forbidden word `secret`)
-  PASS ForbiddenWord.word
-QuotaExceeded: retry_after_ms=1000 attempts=3 backoff=2842 ms
-  PASS QuotaExceeded
-ValidationError: field=repeat reason=must be at least 1, got 0
-  PASS ValidationError repeat
-transform: "DLR0W 6I"
-    [0] reverse  reverse                -> "dlrow 6i ,olleH"
-    [1] case     case upper             -> "DLROW 6I ,OLLEH"
-    [2] replace  replace "O" by "0"     -> "DLR0W 6I ,0LLEH"
-    [3] truncate truncate to 8          -> "DLR0W 6I"
-    stats: chars_in=15 chars_out=8 steps=4
-  PASS transform.result
-  PASS applied kinds
-  PASS applied outputs
-  PASS applied steps round-trip
-  PASS stats
-ValidationError: field=steps reason=must have at most 16 items
-  PASS ValidationError 17 steps
-ValidationError: field=steps[1].replace.from reason=must be at least 1 characters long
-  PASS ValidationError empty pattern
-ResultTooLarge: step_index=1 max_chars=10000
-  PASS ResultTooLarge
-info via https://localhost:8443//: ValidationError ($fault=client, HTTP 400): empty path segment
-  PASS undeclared error
-  PASS undeclared error typed
-All 15 checks passed.
-```
-
-With nothing listening, the client retries `ECONNREFUSED` (3 attempts) and the
-example exits 1 after about 0.3 s. Without `NODE_EXTRA_CA_CERTS` it exits 1
-with `UNABLE_TO_VERIFY_LEAF_SIGNATURE` (not retried).
 
 ## Regenerate the clients
 
@@ -199,6 +121,8 @@ Generator settings, in
 
 ## How the generated client behaves
 
+Mostly beyond what `main.ts` uses.
+
 **Transport.** The generated `runtimeConfig.ts` uses `NodeHttpHandler` from
 `@smithy/node-http-handler`, which is `node:https` / `node:http`. It offers
 no ALPN, so it speaks HTTP/1.1 over TLS on `https://` and cleartext HTTP/1.1
@@ -229,7 +153,7 @@ segment arrives as the typed `ValidationError` (`field` `""`, `reason`
 path by appending the operation path to the base URL's path as a string, and
 drops only a bare `/`: `<base>/` sends `/echo-alpha/info`, but `<base>//`
 sends `///echo-alpha/info`, and a base path ending in `/` (`<base>/i6/`)
-sends `/i6//echo-alpha/info`. `main.ts` uses `<base>//` to trigger it. An
+sends `/i6//echo-alpha/info`. An
 error name the service does not model at all (none is reachable on the live
 platform; checked with a stubbed response) becomes the base
 `…ServiceException` with `name` set to that name, `$fault` from the status
